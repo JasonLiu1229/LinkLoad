@@ -31,6 +31,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
+      # gradlew loses its executable bit when committed from Windows
+      - name: Make gradlew executable
+        if: runner.os != 'Windows'
+        run: chmod +x gradlew
       - name: Build installer
         shell: bash
         run: ./gradlew ${{ matrix.task }} -PappVersion=${GITHUB_REF_NAME#v} --no-configuration-cache
