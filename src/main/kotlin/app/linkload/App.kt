@@ -73,6 +73,7 @@ import app.linkload.core.tools.ToolsState
 import app.linkload.core.tools.UpdateResult
 import app.linkload.ui.card.PostCardEditor
 import app.linkload.ui.components.Modal
+import app.linkload.ui.components.TimelineFrames
 import app.linkload.ui.components.ToastAction
 import app.linkload.ui.components.ToastHost
 import app.linkload.ui.components.ToastKind
@@ -404,6 +405,7 @@ private fun MainLayout(
                     onPasteFromClipboard = { OsIntegration.readClipboardText()?.let(container.home::paste) },
                     onOpenUrl = { OsIntegration.openUrl(it) },
                     onCopyText = { OsIntegration.copyText(it); toaster.show("Text copied", ToastKind.INFO, durationMs = 2000) },
+                    timelineFramesFor = { info, frameScope -> TimelineFrames.create(info, frameScope, container.tools.paths?.ffmpeg) },
                     onOpenRecent = { e -> e.files.firstOrNull()?.let { OsIntegration.open(Path.of(it)) } },
                     onShowAllRecent = { controller.screen = Screen.LIBRARY },
                 )

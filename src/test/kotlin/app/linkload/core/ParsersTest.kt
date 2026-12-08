@@ -35,6 +35,36 @@ class ParsersTest {
         assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", info.thumbnail)
     }
 
+    @Test fun storyboardPicked() {
+        val sb = assertNotNull(MediaInfoParser.parse(res("/ytdlp/info_video.json")).storyboard)
+        assertEquals(90, sb.tileHeight) // closest to 120 px
+        assertEquals(5, sb.rows); assertEquals(5, sb.columns)
+        assertEquals(2.0, sb.intervalSeconds)
+        assertEquals(5, sb.fragments.size)
+        assertNull(MediaInfoParser.parse(res("/ytdlp/info_video.json")).previewStreamUrl) // YouTube: storyboards only
+    }
+
+    @Test fun storyboardTiles() {
+        val sb = MediaInfoParser.parse(res("/ytdlp/info_video.json")).storyboard!!
+        assertEquals(app.linkload.core.model.Storyboard.Tile(0, 0, 0), sb.tileAt(0.0))
+        assertEquals(app.linkload.core.model.Storyboard.Tile(0, 1, 0), sb.tileAt(2.5))
+        assertEquals(app.linkload.core.model.Storyboard.Tile(0, 0, 1), sb.tileAt(10.0))   // 5th tile -> next row
+        assertEquals(app.linkload.core.model.Storyboard.Tile(1, 0, 0), sb.tileAt(50.0))   // second sheet
+        assertEquals(app.linkload.core.model.Storyboard.Tile(4, 1, 1), sb.tileAt(212.9))  // last sheet has only 7 tiles
+        assertEquals(app.linkload.core.model.Storyboard.Tile(4, 1, 1), sb.tileAt(9999.0)) // clamped
+    }
+
+    @Test fun twitchPreviewStream() {
+        val info = MediaInfoParser.parse(
+            """{"id":"v1","title":"VOD","extractor_key":"TwitchVod","duration":3600,"formats":[
+              {"format_id":"Source","height":1080,"vcodec":"avc1","acodec":"mp4a","url":"https://x/source.m3u8"},
+              {"format_id":"160p","height":160,"vcodec":"avc1","acodec":"mp4a","url":"https://x/160p.m3u8"},
+              {"format_id":"audio","vcodec":"none","acodec":"mp4a","url":"https://x/audio.m3u8"}]}""",
+        )
+        assertEquals("https://x/160p.m3u8", info.previewStreamUrl)
+        assertNull(info.storyboard)
+    }
+
     @Test fun mediaInfoPlaylist() {
         val info = MediaInfoParser.parse(res("/ytdlp/info_playlist.json"))
         val pl = assertNotNull(info.playlist)

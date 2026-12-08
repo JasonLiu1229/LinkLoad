@@ -121,6 +121,8 @@ data class DetectedLink(val platform: Platform, val kind: LinkKind, val canonica
 - A **Clip** switch under the options for any single YouTube video/Short/VOD or Twitch VOD/clip with a known duration (not playlists, live streams or GIF output).
 - Timeline with a filmstrip background, **two draggable handles** (start/end) and a **draggable selection** (move the whole range); tap the track to move the nearest handle. Minimum length 1 s, values snap to 0.1 s.
 - Exact **Start/End fields** (`ss`, `m:ss`, `h:mm:ss`, decimals allowed; commit on Enter/blur), **±1 s nudge** buttons, live length readout, Reset, and **Preview start in browser** (opens the source at the start time).
+- **Real frames on the timeline** (not the thumbnail repeated): YouTube uses its storyboard sprite sheets from `yt-dlp -J` (`sb*` formats with `rows`/`columns`/`fragments`; the set with ~120 px tiles is picked, sheets load lazily). Twitch VODs/clips have no storyboards, so ~12 frames are grabbed with ffmpeg from the lowest-quality stream (`-ss T -i <stream> -frames:v 1`). The thumbnail stays underneath until frames arrive, and is the fallback.
+- **Frame preview popup** (192×108) above the timeline showing the frame under the mouse, or at the handle being dragged ("≈" marks Twitch's approximate nearest-frame previews).
 - Defaults: whole video if ≤ 60 s, otherwise 30 s starting at the link's `t=` (or 0).
 - Engine: `--download-sections "*START-END"` (only that part is downloaded) + `--force-keyframes-at-cuts` when **Exact cut points** is on (default). Filename gets ` (clip 1m02s-1m30s)`. Progress comes from ffmpeg's `time=` output relative to the clip length.
 
@@ -408,7 +410,7 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - [x] Phase 6 — `PostCard` (Light/Dim/Black/Gradient, toggles, padding, aspect), live editor, off-screen 2× PNG via `ImageComposeScene`.
 - [x] Phase 7 — history + settings JSON (atomic writes), Library grid/list, search, platform filter, multi-select, missing-file badges, delete (files or list only), re-download.
 - [x] Phase 8 — empty states, error copy, tooltips/content descriptions, logs (logback rolling file), packaging config (MSI/DMG/DEB/AppImage).
-- [x] Extra — Clipping for YouTube & Twitch (§4.3).
+- [x] Extra — Clipping for YouTube & Twitch (§4.3), with real frames on the timeline (storyboards / ffmpeg grabs) and a hover/drag frame preview.
 
 **Verified so far:** 104 unit/integration tests pass for all non-UI code (link detection, command builder, output parser, JSON parsers, formatting, and the real `DownloadManager` + `ProcessRunner` against a fake engine). These were compiled and run with the Kotlin compiler only, because the build environment had no access to Maven Central. **The Compose UI has not been compiled yet:** run `./gradlew run` and fix any API drift first.
 

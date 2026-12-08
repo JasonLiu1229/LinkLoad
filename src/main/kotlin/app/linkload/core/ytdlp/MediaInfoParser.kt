@@ -3,6 +3,8 @@ package app.linkload.core.ytdlp
 import app.linkload.core.model.MediaInfo
 import app.linkload.core.model.PlaylistEntry
 import app.linkload.core.model.PlaylistInfo
+import app.linkload.core.model.Storyboard
+import app.linkload.core.model.StoryboardFragment
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -51,7 +53,40 @@ object MediaInfoParser {
             hasAudio = hasAudio,
             isLive = o.bool("is_live") == true || liveStatus == "is_live",
             webpageUrl = o.str("webpage_url"),
+            storyboard = parseStoryboard(formats),
+            previewStreamUrl = previewStream(o, formats),
         )
+    }
+
+    /** Picks the storyboard whose tiles are closest to 120 px tall (sharp enough, few bytes). */
+    internal fun parseStoryboard(formats: List<JsonObject>): Storyboard? =
+        formats.mapNotNull { f ->
+            val rows = f.long("rows")?.toInt() ?: return@mapNotNull null
+            val cols = f.long("columns")?.toInt() ?: return@mapNotNull null
+            val w = f.long("width")?.toInt() ?: return@mapNotNull null
+            val h = f.long("height")?.toInt() ?: return@mapNotNull null
+            val fragments = (f["fragments"] as? JsonArray)?.mapNotNull { e ->
+                val fo = e as? JsonObject ?: return@mapNotNull null
+                val url = fo.str("url") ?: return@mapNotNull null
+                StoryboardFragment(url, fo.double("duration") ?: return@mapNotNull null)
+            }.orEmpty()
+            if (fragments.isEmpty() || rows <= 0 || cols <= 0) return@mapNotNull null
+            val fps = f.double("fps")
+            val interval = if (fps != null && fps > 0) 1.0 / fps else fragments.first().durationSeconds / (rows * cols)
+            Storyboard(w, h, rows, cols, interval, fragments)
+        }.minByOrNull { kotlin.math.abs(it.tileHeight - 120) }
+
+    /**
+     * A small directly-playable stream for ffmpeg frame grabs. Not used for YouTube (its stream URLs need
+     * request signing/headers, and storyboards are available there anyway).
+     */
+    private fun previewStream(o: JsonObject, formats: List<JsonObject>): String? {
+        val extractor = (o.str("extractor_key") ?: o.str("extractor") ?: "").lowercase()
+        if (extractor.startsWith("youtube")) return null
+        return formats.filter { f ->
+            val v = f.str("vcodec")
+            (f.long("height") ?: 0) > 0 && v != "none" && f.str("ext") != "mhtml" && f.str("url") != null
+        }.minByOrNull { it.long("height") ?: Long.MAX_VALUE }?.str("url")
     }
 
     private fun parsePlaylist(o: JsonObject): MediaInfo {

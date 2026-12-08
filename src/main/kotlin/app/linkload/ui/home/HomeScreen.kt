@@ -89,6 +89,7 @@ import app.linkload.ui.components.NetImage
 import app.linkload.ui.components.PlatformBadge
 import app.linkload.ui.components.SectionLabel
 import app.linkload.ui.components.SkeletonBox
+import app.linkload.ui.components.TimelineFrames
 import app.linkload.ui.components.TipIconButton
 import app.linkload.ui.theme.AppIcons
 import app.linkload.ui.theme.LocalIsDark
@@ -108,6 +109,7 @@ fun HomeScreen(
     onPasteFromClipboard: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onCopyText: (String) -> Unit,
+    timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
     onOpenRecent: (HistoryEntry) -> Unit,
     onShowAllRecent: () -> Unit,
 ) {
@@ -191,7 +193,7 @@ fun HomeScreen(
                 val p = s.preview
                 if (p is Preview.Media || p is Preview.Post) {
                     Spacer(Modifier.height(16.dp))
-                    OptionsPanel(s, vm, onOpenUrl, onCopyText)
+                    OptionsPanel(s, vm, onOpenUrl, onCopyText, timelineFramesFor)
                     Spacer(Modifier.height(20.dp))
                     ActionRow(s, destinationLabel, onDownload, onOpenCardEditor)
                 }
@@ -409,10 +411,16 @@ private fun PostPreview(post: XPost) = PreviewSurface {
 // ---------------------------------------------------------------------------------- options
 
 @Composable
-private fun OptionsPanel(s: HomeState, vm: HomeViewModel, onOpenUrl: (String) -> Unit, onCopyText: (String) -> Unit) {
+private fun OptionsPanel(
+    s: HomeState,
+    vm: HomeViewModel,
+    onOpenUrl: (String) -> Unit,
+    onCopyText: (String) -> Unit,
+    timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (val p = s.preview) {
-            is Preview.Media -> MediaOptionsPanel(s, p, vm, onOpenUrl)
+            is Preview.Media -> MediaOptionsPanel(s, p, vm, onOpenUrl, timelineFramesFor)
             is Preview.Post -> PostOptionsPanel(s, p.post, vm, onCopyText)
             else -> Unit
         }
@@ -420,7 +428,16 @@ private fun OptionsPanel(s: HomeState, vm: HomeViewModel, onOpenUrl: (String) ->
 }
 
 @Composable
-private fun MediaOptionsPanel(s: HomeState, p: Preview.Media, vm: HomeViewModel, onOpenUrl: (String) -> Unit) {
+private fun MediaOptionsPanel(
+    s: HomeState,
+    p: Preview.Media,
+    vm: HomeViewModel,
+    onOpenUrl: (String) -> Unit,
+    timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
+) {
+    // Created once per video; frames load lazily when the clip timeline is shown.
+    val framesScope = androidx.compose.runtime.rememberCoroutineScope()
+    val frames = androidx.compose.runtime.remember(p.info.id, p.link.canonicalUrl) { timelineFramesFor(p.info, framesScope) }
     val o = s.options
     val info = p.info
 
@@ -474,6 +491,7 @@ private fun MediaOptionsPanel(s: HomeState, p: Preview.Media, vm: HomeViewModel,
             preciseCuts = o.preciseCuts,
             onPreciseCutsChange = vm::setPreciseCuts,
             thumbnail = info.thumbnail,
+            frames = frames,
             initialStart = p.link.startSeconds?.toDouble(),
             previewUrlAt = { sec -> previewUrl(p.link, sec) },
             onOpenUrl = onOpenUrl,

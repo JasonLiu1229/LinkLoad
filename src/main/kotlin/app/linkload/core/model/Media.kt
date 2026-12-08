@@ -16,7 +16,44 @@ data class MediaInfo(
     val isLive: Boolean,
     val webpageUrl: String?,
     val playlist: PlaylistInfo? = null,
+    /** YouTube scrub-preview sprite sheets, used for the clip timeline. */
+    val storyboard: Storyboard? = null,
+    /** Lowest-quality direct stream (e.g. Twitch HLS) for grabbing timeline frames with ffmpeg. */
+    val previewStreamUrl: String? = null,
 )
+
+data class StoryboardFragment(val url: String, val durationSeconds: Double)
+
+/**
+ * Sprite sheets of small frames (yt-dlp "sb*" formats). Each fragment image is a [columns]×[rows] grid of
+ * [tileWidth]×[tileHeight] tiles, one tile every [intervalSeconds].
+ */
+data class Storyboard(
+    val tileWidth: Int,
+    val tileHeight: Int,
+    val rows: Int,
+    val columns: Int,
+    val intervalSeconds: Double,
+    val fragments: List<StoryboardFragment>,
+) {
+    data class Tile(val fragment: Int, val column: Int, val row: Int)
+
+    /** The tile showing time [t] (seconds), or null if there are no fragments. */
+    fun tileAt(t: Double): Tile? {
+        if (fragments.isEmpty() || rows <= 0 || columns <= 0 || intervalSeconds <= 0) return null
+        val perSheet = rows * columns
+        var start = 0.0
+        for ((i, f) in fragments.withIndex()) {
+            val tiles = kotlin.math.ceil(f.durationSeconds / intervalSeconds).toInt().coerceIn(1, perSheet)
+            if (t < start + f.durationSeconds || i == fragments.lastIndex) {
+                val local = kotlin.math.floor((t - start).coerceAtLeast(0.0) / intervalSeconds).toInt().coerceIn(0, tiles - 1)
+                return Tile(i, local % columns, local / columns)
+            }
+            start += f.durationSeconds
+        }
+        return null
+    }
+}
 
 data class PlaylistInfo(
     val title: String,

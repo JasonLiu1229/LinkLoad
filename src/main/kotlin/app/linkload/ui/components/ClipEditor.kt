@@ -9,9 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,12 +48,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,7 +63,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import app.linkload.core.model.ClipRange
 import app.linkload.core.util.Format
 import app.linkload.ui.theme.AppIcons
@@ -93,6 +96,8 @@ fun ClipEditor(
     preciseCuts: Boolean,
     onPreciseCutsChange: (Boolean) -> Unit,
     thumbnail: String?,
+    /** Real frames for the timeline (YouTube storyboards / Twitch frame grabs); null = repeat the thumbnail. */
+    frames: TimelineFrames?,
     initialStart: Double?,
     previewUrlAt: ((Double) -> String?)?,
     onOpenUrl: (String) -> Unit,
@@ -129,7 +134,7 @@ fun ClipEditor(
                 val r = range ?: defaultRange(durationSeconds, initialStart)
                 Column {
                     Spacer(Modifier.height(16.dp))
-                    Timeline(durationSeconds, r, thumbnail) { onRangeChange(it) }
+                    Timeline(durationSeconds, r, thumbnail, frames) { onRangeChange(it) }
                     Spacer(Modifier.height(6.dp))
                     TimeTicks(durationSeconds)
                     Spacer(Modifier.height(14.dp))
@@ -196,7 +201,7 @@ private fun clampEnd(r: ClipRange, value: Double, duration: Double): ClipRange {
 private fun round1(v: Double) = (v * 10).roundToInt() / 10.0
 
 @Composable
-private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, onChange: (ClipRange) -> Unit) {
+private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, frames: TimelineFrames?, onChange: (ClipRange) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val scrim = Color.Black.copy(alpha = 0.55f)
@@ -206,29 +211,46 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, onC
     val latestRange by rememberUpdatedState(range)
     val latestOnChange by rememberUpdatedState(onChange)
     var dragging by remember { mutableStateOf<DragTarget?>(null) }
-    val hover = remember { MutableInteractionSource() }
-    val hovered by hover.collectIsHoveredAsState()
+    var hoverX by remember { mutableStateOf<Float?>(null) }
 
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(64.dp)
             .clip(RoundedCornerShape(12.dp))
-            .hoverable(hover)
             .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))),
     ) {
         val widthPx = constraints.maxWidth.toFloat()
+        val heightPx = constraints.maxHeight.toFloat()
         fun toX(sec: Double) = (sec / duration * widthPx).toFloat()
         fun toSec(x: Float) = (x / widthPx * duration).coerceIn(0.0, duration)
 
-        // Filmstrip: the thumbnail repeated across the track.
-        val frames = max(1, (widthPx / with(density) { 110.dp.toPx() }).toInt())
+        // Filmstrip slots, roughly 16:9 each.
+        val slots = max(1, (widthPx / (heightPx * 16f / 9f)).roundToInt())
+        val slotTimes = remember(slots, duration) { (0 until slots).map { (it + 0.5) / slots * duration } }
+        LaunchedEffect(frames, slotTimes) { frames?.prefetch(slotTimes) }
+
+        // Thumbnail underneath: shown until real frames arrive (or when there are none).
+        val thumbFrames = max(1, (widthPx / with(density) { 110.dp.toPx() }).toInt())
         Row(Modifier.fillMaxSize()) {
-            repeat(frames) {
+            repeat(thumbFrames) {
                 NetImage(thumbnail, Modifier.weight(1f).fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
 
         Canvas(
             Modifier.fillMaxSize()
+                .pointerInput(Unit) {
+                    // Track the mouse for the hover preview (doesn't consume events).
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            when (e.type) {
+                                PointerEventType.Move, PointerEventType.Enter -> hoverX = e.changes.firstOrNull()?.position?.x
+                                PointerEventType.Exit -> hoverX = null
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
                 .pointerInput(duration, widthPx) {
                     detectTapGestures { pos ->
                         // Tap moves the nearest handle there.
@@ -275,6 +297,16 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, onC
                     )
                 },
         ) {
+            // real frames (reading frameAt subscribes to loads, so this redraws as sheets arrive)
+            if (frames != null) {
+                val slotW = size.width / slots
+                for ((i, t) in slotTimes.withIndex()) {
+                    val f = frames.frameAt(t) ?: continue
+                    val x0 = (i * slotW).roundToInt()
+                    val x1 = ((i + 1) * slotW).roundToInt()
+                    drawFrameCropped(f, IntOffset(x0, 0), IntSize(x1 - x0, size.height.roundToInt()))
+                }
+            }
             val sx = toX(range.start)
             val ex = toX(range.end)
             // dim outside the selection
@@ -287,31 +319,82 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, onC
             val hw = handleWidthPx
             val active = dragging
             for ((x, target) in listOf(sx to DragTarget.START, ex to DragTarget.END)) {
-                val left = (if (target == DragTarget.START) x - hw / 2 else x - hw / 2).coerceIn(0f, size.width - hw)
-                val grow = if (active == target || hovered) 1f else 0f
+                val left = (x - hw / 2).coerceIn(0f, size.width - hw)
+                val grow = if (active == target) 1.5f else 0f
                 drawRoundRect(primary, Offset(left - grow, 0f), Size(hw + grow * 2, size.height), CornerRadius(5.dp.toPx()))
                 val gripH = size.height * 0.36f
                 drawLine(onPrimary, Offset(left + hw / 2, (size.height - gripH) / 2), Offset(left + hw / 2, (size.height + gripH) / 2), strokeWidth = 2.dp.toPx())
             }
+            // hover marker
+            val hx = hoverX
+            if (active == null && hx != null) {
+                drawLine(Color.White.copy(alpha = 0.85f), Offset(hx, 0f), Offset(hx, size.height), strokeWidth = 1.5.dp.toPx())
+            }
         }
 
-        // floating time labels above the handles while dragging
-        if (dragging != null) {
-            val label = when (dragging) {
-                DragTarget.START -> Format.clipTime(range.start)
-                DragTarget.END -> Format.clipTime(range.end)
-                else -> Format.clipTime(range.start) + " – " + Format.clipTime(range.end)
-            }
-            val x = when (dragging) {
-                DragTarget.END -> toX(range.end)
-                else -> toX(range.start)
-            }
-            val xDp = with(density) { x.toDp() }
-            Box(Modifier.padding(start = (xDp - 30.dp).coerceAtLeast(4.dp), top = 4.dp)) {
-                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.inverseSurface) {
-                    Text(label, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall,
-                        fontFamily = Mono, color = MaterialTheme.colorScheme.inverseOnSurface)
+        // Frame preview above the timeline: the handle being dragged, or the spot under the mouse.
+        val previewTime: Double? = when (dragging) {
+            DragTarget.START, DragTarget.RANGE -> range.start
+            DragTarget.END -> range.end
+            null -> hoverX?.let { toSec(it) }
+        }
+        if (previewTime != null) {
+            FramePreview(previewTime, toX(previewTime), widthPx, frames)
+        }
+    }
+}
+
+/** Draws [f] into the destination rect, cropping to fill it (like ContentScale.Crop). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrameCropped(f: FrameRef, dstOffset: IntOffset, dstSize: IntSize) {
+    if (dstSize.width <= 0 || dstSize.height <= 0) return
+    val dstAspect = dstSize.width.toFloat() / dstSize.height
+    val srcAspect = f.srcSize.width.toFloat() / f.srcSize.height
+    var so = f.srcOffset
+    var ss = f.srcSize
+    if (srcAspect > dstAspect) {
+        val w = (f.srcSize.height * dstAspect).roundToInt().coerceAtLeast(1)
+        so = IntOffset(f.srcOffset.x + (f.srcSize.width - w) / 2, f.srcOffset.y); ss = IntSize(w, f.srcSize.height)
+    } else if (srcAspect < dstAspect) {
+        val h = (f.srcSize.width / dstAspect).roundToInt().coerceAtLeast(1)
+        so = IntOffset(f.srcOffset.x, f.srcOffset.y + (f.srcSize.height - h) / 2); ss = IntSize(f.srcSize.width, h)
+    }
+    drawImage(f.image, srcOffset = so, srcSize = ss, dstOffset = dstOffset, dstSize = dstSize, filterQuality = FilterQuality.Medium)
+}
+
+@Composable
+private fun FramePreview(time: Double, anchorX: Float, trackWidthPx: Float, frames: TimelineFrames?) {
+    val density = LocalDensity.current
+    val wDp = 192.dp
+    val hDp = 108.dp
+    val wPx = with(density) { wDp.toPx() }
+    val totalHPx = with(density) { (hDp + 30.dp).toPx() }
+    // Ask for the sheet covering this time (rounded so we don't spam requests while the mouse moves).
+    val bucket = (time / 2).roundToInt()
+    LaunchedEffect(frames, bucket) { frames?.prefetch(listOf(time)) }
+    val frame = frames?.frameAt(time)
+    val x = (anchorX - wPx / 2).coerceIn(0f, max(0f, trackWidthPx - wPx)).roundToInt()
+
+    Popup(alignment = Alignment.TopStart, offset = IntOffset(x, -totalHPx.roundToInt())) {
+        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
+            Column(Modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (frames != null) {
+                    Box(Modifier.size(wDp, hDp).clip(RoundedCornerShape(7.dp)).background(Color.Black)) {
+                        if (frame != null) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                drawFrameCropped(frame, IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                            }
+                        } else {
+                            CircularProgressIndicator(Modifier.align(Alignment.Center).size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                        }
+                    }
                 }
+                Text(
+                    (if (frames?.isCoarse == true) "≈ " else "") + Format.clipTime(time),
+                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = Mono,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                )
             }
         }
     }
