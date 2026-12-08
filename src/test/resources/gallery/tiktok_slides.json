@@ -1,0 +1,5 @@
+[[2, {"category": "tiktok", "desc": "photo dump", "author": {"uniqueId": "creator", "nickname": "Creator"}}],
+ [3, "https://p16-sign.tiktokcdn.com/a~tplv.jpeg", {"category": "tiktok", "extension": "jpg", "num": 1, "author": {"uniqueId": "creator"}, "desc": "photo dump"}],
+ [3, "https://p16-sign.tiktokcdn.com/b~tplv.jpeg", {"category": "tiktok", "extension": "jpg", "num": 2}],
+ [3, "https://sf16.tiktokcdn.com/music.mp3", {"category": "tiktok", "extension": "mp3", "num": 0}],
+ [-1, {"error": "ignored"}]]

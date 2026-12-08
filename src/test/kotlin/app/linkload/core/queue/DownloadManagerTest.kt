@@ -145,6 +145,26 @@ class DownloadManagerTest {
         }
     }
 
+    @Test fun photosHaveTheirOwnPool() {
+        withManager(
+            """
+            |sleep 2
+            |exit 1
+            """.trimMargin(),
+        ) { m, out ->
+            val videos = (1..3).map { m.enqueue(DownloadRequest.YtDlp(link("https://youtu.be/dQw4w9WgXcQ"), "V$it", null, MediaOptions()), out) }
+            val post = app.linkload.core.model.XPost("1", "https://x.com/a/status/1", "", "A", "a", null, false, null, null, null, null, null,
+                listOf(app.linkload.core.model.XMedia(app.linkload.core.model.XMediaType.PHOTO, "http://127.0.0.1:9/a.jpg", null, null, null)))
+            val photos = (1..3).map { m.enqueue(DownloadRequest.XImages(post, post.photos), out) }
+            delay(150)
+            val states = m.jobs.value.associate { it.id to it.state }
+            assertEquals(2, videos.count { states[it] == JobState.RUNNING })          // video pool: 2
+            assertEquals(1, videos.count { states[it] == JobState.QUEUED })
+            assertTrue(photos.none { states[it] == JobState.QUEUED })                  // photo pool: 6, not blocked by videos
+            (videos + photos).forEach { m.cancel(it) }
+        }
+    }
+
     @Test fun respectsMaxParallel() {
         withManager(
             """

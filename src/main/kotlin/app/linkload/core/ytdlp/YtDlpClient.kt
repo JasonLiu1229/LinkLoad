@@ -11,12 +11,16 @@ import app.linkload.core.tools.ToolManager
 class UserFacingException(val error: UserError) : Exception(error.message)
 
 /** Metadata lookups through yt-dlp. Downloads are driven by the DownloadManager. */
-class YtDlpClient(private val tools: ToolManager) {
+class YtDlpClient(
+    private val tools: ToolManager,
+    /** Private cookies file for a link's site (from Accounts), or null. */
+    private val cookiesFor: (DetectedLink) -> String? = { null },
+) {
 
     suspend fun fetchInfo(link: DetectedLink): MediaInfo {
         val paths = tools.paths
             ?: throw UserFacingException(UserError(ErrorKind.TOOLS_MISSING, ErrorMapper.messageFor(ErrorKind.TOOLS_MISSING)))
-        val args = YtDlpCommandBuilder.metadataArgs(link, paths)
+        val args = YtDlpCommandBuilder.metadataArgs(link, paths, cookiesFor(link))
         val result = try {
             ProcessRunner.run(args, timeoutMs = 90_000)
         } catch (e: ProcessTimeoutException) {

@@ -68,6 +68,8 @@ interface LibraryActions {
     fun delete(entries: List<HistoryEntry>, deleteFiles: Boolean)
     fun redownload(entry: HistoryEntry)
     fun setView(view: LibraryView)
+    /** Null when Google Drive isn't connected (the menu item is hidden). */
+    val uploadToDrive: ((HistoryEntry) -> Unit)?
 }
 
 @Composable
@@ -117,7 +119,7 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
                     modifier = Modifier.width(320.dp),
                 )
                 Spacer(Modifier.width(12.dp))
-                listOf<Platform?>(null, Platform.YOUTUBE, Platform.X, Platform.TWITCH).forEach { p ->
+                (listOf<Platform?>(null) + Platform.entries).forEach { p ->
                     FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text(p?.displayName ?: "All") }, modifier = Modifier.padding(end = 8.dp))
                 }
             }
@@ -291,6 +293,9 @@ private fun ItemMenu(e: HistoryEntry, isMissing: Boolean, actions: LibraryAction
             MenuItem("Show in folder", AppIcons.Folder, first != null) { close(); first?.let(actions::reveal) }
             MenuItem("Copy path", AppIcons.Copy, first != null) { close(); actions.copyPaths(e.files.map { Path.of(it) }) }
             MenuItem("Download again", AppIcons.Refresh) { close(); actions.redownload(e) }
+            actions.uploadToDrive?.let { upload ->
+                MenuItem("Upload to Google Drive", AppIcons.Cloud, !isMissing) { close(); upload(e) }
+            }
             MenuItem("Select", AppIcons.SelectAll) { close(); onSelect() }
             MenuItem("Delete…", AppIcons.Delete) { close(); onDelete() }
         }

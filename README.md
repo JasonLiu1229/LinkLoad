@@ -1,12 +1,18 @@
 # LinkLoad
 
-A desktop app (Kotlin + Compose Multiplatform) for saving media from **YouTube, X/Twitter and Twitch**.
+A desktop app (Kotlin + Compose Multiplatform) for saving media from **YouTube, X/Twitter, Twitch, Instagram and TikTok**.
 Paste a link, see a preview, pick a format, and LinkLoad downloads and converts it.
 
 - **YouTube**: videos, Shorts, live/VOD, playlists (all or picked items), as MP4, MOV or audio (MP3, M4A, Opus, WAV)
 - **Twitch**: VODs, clips, and live channels (record from now, then stop and save)
 - **X**: video and GIF posts, original-quality images (all or selected), and **post cards** (a clean PNG of the post in Light, Dim, Black or Gradient styles)
-- **Clipping** for YouTube and Twitch: drag two handles on a timeline (or drag the whole selection), type exact times, or nudge by ±1 s. Only the chosen part is downloaded.
+- **Instagram**: Reels, video and photo posts (carousels: all or picked items), IGTV, Stories. Needs a connected account (Accounts tab; Firefox works best on Windows)
+- **TikTok**: videos (full and short `vm.`/`vt.` links) and photo slideshows (pictures + sound)
+- **Accounts tab**: connect Instagram, TikTok, X, YouTube and Twitch from a browser you're signed in to (or import a cookies.txt), and connect **Google Drive** to upload finished downloads automatically or from the Library
+- **Photos** go through gallery-dl (downloaded automatically on Windows/Linux, `brew install gallery-dl` on macOS) and have their **own parallel limit** (Settings → Downloads), separate from videos
+- **SponsorBlock**: YouTube sponsor, self-promo and "subscribe" segments are cut out automatically (toggle in Settings or per download)
+- **Self-updater**: checks GitHub Releases at startup; on Windows it downloads and runs the new installer
+- **Clipping** for YouTube, Twitch, Instagram and TikTok videos: drag two handles on a timeline (or drag the whole selection), type exact times, or nudge by ±1 s. Only the chosen part is downloaded.
 - Live progress, cancel and retry, parallel downloads, a library of everything you saved, light/dark/system themes
 
 ## Run it
@@ -44,6 +50,15 @@ download queue against a fake engine (cancel, cleanup, retry, parallel limit; Un
 ```
 
 Output goes to `build/compose/binaries/main/`.
+
+### Releasing an update
+Push a tag like `v1.1.0`. The workflow in `.github/workflows/release.yml` builds the MSI/DMG/DEB with that version
+and publishes a GitHub Release, which the app's updater picks up. Locally: `./gradlew packageReleaseMsi -PappVersion=1.1.0`.
+
+### Google Drive setup
+Drive needs your own free OAuth client: Google Cloud Console → enable the Drive API → OAuth consent screen (add yourself
+as a test user) → Credentials → *Create OAuth client ID* → **Desktop app**. Paste the client ID and secret into the
+Accounts tab. LinkLoad only asks for the `drive.file` scope, so it can only see files it uploaded.
 
 ## Keyboard shortcuts
 

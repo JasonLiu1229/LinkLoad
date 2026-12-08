@@ -137,12 +137,16 @@ private val DarkColors = darkColorScheme(
 object PlatformColors {
     val YouTube = Color(0xFFFF0033)
     val Twitch = Color(0xFF9146FF)
+    val Instagram = Color(0xFFE1306C)
+    val TikTok = Color(0xFFFE2C55)
     fun x(dark: Boolean) = if (dark) Color(0xFFE7E9EA) else Color(0xFF0F1419)
 
     fun of(platform: Platform, dark: Boolean): Color = when (platform) {
         Platform.YOUTUBE -> YouTube
         Platform.TWITCH -> Twitch
         Platform.X -> x(dark)
+        Platform.INSTAGRAM -> Instagram
+        Platform.TIKTOK -> TikTok
     }
 }
 

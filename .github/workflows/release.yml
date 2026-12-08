@@ -1,0 +1,53 @@
+# Builds installers when you push a version tag (e.g. `git tag v1.1.0 && git push origin v1.1.0`)
+# and publishes them as a GitHub Release. LinkLoad's built-in updater looks for the .msi there.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            task: packageReleaseMsi
+            pattern: build/compose/binaries/main-release/msi/*.msi
+          - os: macos-latest
+            task: packageReleaseDmg
+            pattern: build/compose/binaries/main-release/dmg/*.dmg
+          - os: ubuntu-latest
+            task: packageReleaseDeb
+            pattern: build/compose/binaries/main-release/deb/*.deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build installer
+        shell: bash
+        run: ./gradlew ${{ matrix.task }} -PappVersion=${GITHUB_REF_NAME#v} --no-configuration-cache
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installer-${{ matrix.os }}
+          path: ${{ matrix.pattern }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

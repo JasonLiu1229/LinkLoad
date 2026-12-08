@@ -5,6 +5,7 @@ import app.linkload.core.model.DetectedLink
 import app.linkload.core.model.LinkKind
 import app.linkload.core.model.MediaOptions
 import app.linkload.core.model.OutputFormat
+import app.linkload.core.model.Platform
 import app.linkload.core.util.FileNames
 import app.linkload.core.util.Format
 
@@ -16,6 +17,8 @@ data class ToolPaths(
     val ffmpeg: String,
     /** Path to deno, or null to let yt-dlp search PATH. */
     val deno: String?,
+    /** gallery-dl for photo posts; null when not installed (photo features are then unavailable). */
+    val galleryDl: String? = null,
 )
 
 /**
@@ -30,6 +33,7 @@ object YtDlpCommandBuilder {
             "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s"
 
     const val DEFAULT_TEMPLATE = "%(title).150B [%(id)s].%(ext)s"
+    const val SPONSORBLOCK_CATEGORIES = "sponsor,selfpromo,interaction"
 
     data class Input(
         val link: DetectedLink,
@@ -41,27 +45,37 @@ object YtDlpCommandBuilder {
         val isWindows: Boolean,
         val filenameTemplate: String = DEFAULT_TEMPLATE,
         val playlistTitle: String? = null,
+        /** Private per-site cookies file (from Accounts) for `--cookies`, or null. */
+        val cookiesFile: String? = null,
     )
 
-    fun metadataArgs(link: DetectedLink, tools: ToolPaths): List<String> = buildList {
+    fun metadataArgs(link: DetectedLink, tools: ToolPaths, cookiesFile: String? = null): List<String> = buildList {
         add(tools.ytDlp)
-        addAll(commonEngineArgs(tools))
+        addAll(commonEngineArgs(tools, cookiesFile))
         add("-J")
         add("--no-warnings")
-        if (link.kind == LinkKind.Playlist) add("--flat-playlist") else add("--no-playlist")
+        when {
+            link.kind == LinkKind.Playlist -> add("--flat-playlist")
+            isCarousel(link) -> add("--yes-playlist")
+            else -> add("--no-playlist")
+        }
+        add("--")
         add(urlFor(link, wholePlaylist = link.kind == LinkKind.Playlist))
     }
+
+    /** Instagram posts can hold several videos; yt-dlp returns them as a playlist. */
+    fun isCarousel(link: DetectedLink): Boolean = link.platform == Platform.INSTAGRAM && link.kind == LinkKind.Post
 
     fun downloadArgs(input: Input): List<String> {
         val o = input.options
         val link = input.link
-        val wholePlaylist = o.playlist && (link.kind == LinkKind.Playlist || link.kind is LinkKind.VideoInPlaylist)
+        val wholePlaylist = o.playlist && (link.kind == LinkKind.Playlist || link.kind is LinkKind.VideoInPlaylist || isCarousel(link))
         // Clips and live recordings only make sense for a single item.
         val clip = o.clip?.takeIf { !wholePlaylist && !o.liveRecording }
 
         return buildList {
             add(input.tools.ytDlp)
-            addAll(commonEngineArgs(input.tools))
+            addAll(commonEngineArgs(input.tools, input.cookiesFile))
             addAll(listOf("--newline", "--no-colors", "--progress", "--progress-template", PROGRESS_TEMPLATE))
             addAll(listOf("--print-to-file", "after_move:filepath", input.outputListFile))
             add("--no-mtime")
@@ -102,6 +116,11 @@ object YtDlpCommandBuilder {
                 addAll(listOf("--write-subs", "--sub-langs", "en.*,en", "--embed-subs", "--convert-subs", "srt"))
             }
 
+            // ---- SponsorBlock: cut sponsor / self-promo / "like and subscribe" segments (YouTube only)
+            if (o.removeSponsors && link.platform == Platform.YOUTUBE && clip == null && !o.liveRecording && o.format != OutputFormat.GIF) {
+                addAll(listOf("--sponsorblock-remove", SPONSORBLOCK_CATEGORIES))
+            }
+
             // ---- clip
             if (clip != null) {
                 addAll(listOf("--download-sections", "*${Format.sectionSeconds(clip.start)}-${Format.sectionSeconds(clip.end)}"))
@@ -122,11 +141,12 @@ object YtDlpCommandBuilder {
     }
 
     /** Engine flags shared by metadata and download calls. */
-    private fun commonEngineArgs(tools: ToolPaths): List<String> = buildList {
+    private fun commonEngineArgs(tools: ToolPaths, cookiesFile: String?): List<String> = buildList {
         add("--ignore-config")
         add("--encoding"); add("utf-8")
         tools.ffmpegDir?.let { add("--ffmpeg-location"); add(it) }
         tools.deno?.let { add("--js-runtimes"); add("deno:$it") }
+        cookiesFile?.let { add("--cookies"); add(it) }
     }
 
     fun urlFor(link: DetectedLink, wholePlaylist: Boolean): String = when (val k = link.kind) {

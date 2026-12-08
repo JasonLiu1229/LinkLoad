@@ -42,6 +42,8 @@ data class MediaOptions(
     val clip: ClipRange? = null,
     /** Cut exactly at the chosen times (re-encodes around cut points). Otherwise snaps to keyframes. */
     val preciseCuts: Boolean = true,
+    /** YouTube: remove sponsor segments via SponsorBlock. */
+    val removeSponsors: Boolean = false,
 )
 
 data class ClipRange(val start: Double, val end: Double) {
@@ -71,6 +73,21 @@ sealed interface DownloadRequest {
         override val platform: Platform get() = link.platform
     }
 
+    /** Photos/videos of a post fetched with gallery-dl (Instagram photos & carousels, TikTok slides). */
+    data class Gallery(
+        val link: DetectedLink,
+        /** URL handed to gallery-dl (canonical, or resolved from a short link). */
+        val url: String,
+        override val title: String,
+        override val thumbnail: String?,
+        /** 1-based items to fetch, or null for all. */
+        val indices: List<Int>?,
+        val itemCount: Int,
+    ) : DownloadRequest {
+        override val sourceUrl: String get() = url
+        override val platform: Platform get() = link.platform
+    }
+
     data class XImages(
         val post: XPost,
         /** Photos to download (subset of post.photos). */
@@ -93,6 +110,7 @@ enum class Stage(val label: String) {
     DOWNLOADING_AUDIO("Downloading audio…"),
     DOWNLOADING_IMAGES("Downloading images…"),
     RECORDING("Recording live stream…"),
+    UPLOADING("Uploading to Google Drive…"),
     MERGING("Merging video and audio…"),
     CONVERTING("Converting…"),
     EXTRACTING_AUDIO("Extracting audio…"),
@@ -117,6 +135,12 @@ enum class ErrorKind {
     DISK,
     TOOLS_MISSING,
     NETWORK,
+    /** A post with images only (Instagram photo posts, TikTok slides). */
+    NO_VIDEO,
+    /** Reading the browser's sign-in cookies failed. */
+    COOKIES,
+    /** The engine needs an update to handle this site. */
+    ENGINE_OUTDATED,
     UNKNOWN,
 }
 

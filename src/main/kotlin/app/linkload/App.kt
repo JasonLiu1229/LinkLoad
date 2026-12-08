@@ -71,6 +71,10 @@ import app.linkload.core.storage.ThemeMode
 import app.linkload.core.tools.Tool
 import app.linkload.core.tools.ToolsState
 import app.linkload.core.tools.UpdateResult
+import app.linkload.core.update.AppInfo
+import app.linkload.core.update.AppRelease
+import app.linkload.ui.accounts.AccountsScreen
+import app.linkload.ui.accounts.ConnectSiteDialog
 import app.linkload.ui.card.PostCardEditor
 import app.linkload.ui.components.Modal
 import app.linkload.ui.components.TimelineFrames
@@ -97,13 +101,15 @@ import java.awt.datatransfer.DataFlavor
 import java.nio.file.Files
 import java.nio.file.Path
 
-enum class Screen(val label: String) { HOME("Home"), DOWNLOADS("Downloads"), LIBRARY("Library"), SETTINGS("Settings") }
+enum class Screen(val label: String) { HOME("Home"), DOWNLOADS("Downloads"), LIBRARY("Library"), ACCOUNTS("Accounts"), SETTINGS("Settings") }
 
 sealed interface ModalState {
     data class CardEditor(val post: XPost) : ModalState
     data class Details(val job: DownloadJob) : ModalState
     data object Licenses : ModalState
     data object ConfirmExit : ModalState
+    data class ConnectSite(val platform: Platform) : ModalState
+    data class UpdateAvailable(val release: AppRelease) : ModalState
 }
 
 /** UI navigation state shared with the window (keyboard shortcuts, close handling). */
@@ -158,10 +164,27 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
     // ---- startup: find tools, update the engine at most once a day
     LaunchedEffect(Unit) {
         val state = container.tools.check()
-        if (state is ToolsState.Ready) maybeAutoUpdate(container)
+        if (state is ToolsState.Ready) {
+            maybeAutoUpdate(container)
+        }
+    }
+    // gallery-dl (photos) is optional: fetch it quietly once the main tools are ready
+    LaunchedEffect(toolsState is ToolsState.Ready) {
+        if (toolsState is ToolsState.Ready) container.tools.ensureGalleryDl()
+    }
+    // new LinkLoad version? (GitHub Releases)
+    LaunchedEffect(Unit) {
+        if (!settings.autoCheckAppUpdates) return@LaunchedEffect
+        val release = runCatching { container.updater.check() }.getOrNull() ?: return@LaunchedEffect
+        toaster.show(
+            "LinkLoad ${release.version} is available",
+            ToastKind.INFO,
+            listOf(ToastAction("See what's new") { controller.modal = ModalState.UpdateAvailable(release) }),
+            durationMs = 15_000,
+        )
     }
     LaunchedEffect(settings.useSystemBinaries) { container.tools.check() }
-    LaunchedEffect(settings.maxParallel) { container.downloads.schedule() }
+    LaunchedEffect(settings.maxParallel, settings.maxParallelPhotos) { container.downloads.schedule() }
 
     // ---- download events → toasts
     LaunchedEffect(Unit) {
@@ -186,6 +209,12 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
                         ToastAction("Details") { controller.modal = ModalState.Details(ev.job) },
                         ToastAction("Retry") { container.downloads.retry(ev.job.id) },
                     ),
+                    durationMs = 9000,
+                )
+                is DownloadEvent.DriveUploadFailed -> toaster.show(
+                    "Saved on this computer, but the Google Drive upload failed: ${ev.message}",
+                    ToastKind.ERROR,
+                    listOf(ToastAction("Accounts") { controller.screen = Screen.ACCOUNTS }),
                     durationMs = 9000,
                 )
             }
@@ -282,6 +311,22 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
                             DetailsView(m.job, onCopy = { OsIntegration.copyText(it); toaster.show("Copied", ToastKind.INFO, durationMs = 2000) }, onClose = { controller.modal = null })
                         }
                         ModalState.Licenses -> Modal(onDismiss = { controller.modal = null }) { LicensesView { controller.modal = null } }
+                        is ModalState.ConnectSite -> Modal(onDismiss = { controller.modal = null }) {
+                            ConnectSiteDialog(
+                                platform = m.platform,
+                                accounts = container.accounts,
+                                onOpenUrl = { OsIntegration.openUrl(it) },
+                                onDone = { info ->
+                                    controller.modal = null
+                                    toaster.show("${info.platform.displayName} connected", ToastKind.SUCCESS)
+                                    container.home.retryPreview()
+                                },
+                                onClose = { controller.modal = null },
+                            )
+                        }
+                        is ModalState.UpdateAvailable -> Modal(onDismiss = { controller.modal = null }) {
+                            UpdateView(m.release, container, onExit = onExit, onClose = { controller.modal = null })
+                        }
                         ModalState.ConfirmExit -> androidx.compose.material3.AlertDialog(
                             onDismissRequest = { controller.modal = null },
                             title = { Text("Quit LinkLoad?") },
@@ -329,11 +374,14 @@ private fun MainLayout(
     val settings by container.settings.settings.collectAsState()
     var engine by remember { mutableStateOf<EngineInfo?>(null) }
     var updating by remember { mutableStateOf(false) }
+    var checkingApp by remember { mutableStateOf(false) }
+    val connectedAccounts by container.accounts.accounts.collectAsState()
+    val driveToken by container.drive.token.collectAsState()
 
     suspend fun refreshEngine() {
         val t = container.tools
         engine = withContext(Dispatchers.IO) {
-            EngineInfo(t.version(Tool.YT_DLP), t.version(Tool.FFMPEG), t.version(Tool.DENO), (t.state.value as? ToolsState.Ready)?.usingSystem == true)
+            EngineInfo(t.version(Tool.YT_DLP), t.version(Tool.FFMPEG), t.version(Tool.DENO), (t.state.value as? ToolsState.Ready)?.usingSystem == true, t.version(Tool.GALLERY_DL))
         }
     }
 
@@ -374,6 +422,7 @@ private fun MainLayout(
                             Screen.HOME -> AppIcons.Home
                             Screen.DOWNLOADS -> AppIcons.Download
                             Screen.LIBRARY -> AppIcons.Library
+                            Screen.ACCOUNTS -> AppIcons.Accounts
                             Screen.SETTINGS -> AppIcons.Settings
                         }
                         if (s == Screen.DOWNLOADS && active > 0) {
@@ -408,6 +457,8 @@ private fun MainLayout(
                     timelineFramesFor = { info, frameScope -> TimelineFrames.create(info, frameScope, container.tools.paths?.ffmpeg) },
                     onOpenRecent = { e -> e.files.firstOrNull()?.let { OsIntegration.open(Path.of(it)) } },
                     onShowAllRecent = { controller.screen = Screen.LIBRARY },
+                    onOpenSignInSettings = { controller.screen = Screen.ACCOUNTS },
+                    isSignedIn = { platform -> platform in connectedAccounts },
                 )
                 Screen.DOWNLOADS -> DownloadsScreen(
                     jobs = jobs,
@@ -429,6 +480,7 @@ private fun MainLayout(
                         }
                     },
                     onGoHome = { controller.focusInput() },
+                    onOpenSignInSettings = { controller.screen = Screen.ACCOUNTS },
                 )
                 Screen.LIBRARY -> LibraryScreen(
                     entries = history,
@@ -464,8 +516,32 @@ private fun MainLayout(
                             controller.screen = Screen.HOME
                         }
                         override fun setView(view: LibraryView) = container.settings.update { it.copy(libraryView = view) }
+                        override val uploadToDrive: ((HistoryEntry) -> Unit)? = if (driveToken == null) null else { entry ->
+                            toaster.show("Uploading to Google Drive…", ToastKind.INFO, durationMs = 3000)
+                            container.ioScope.launch {
+                                val result = runCatching {
+                                    entry.files.map { Path.of(it) }.filter { Files.exists(it) }
+                                        .forEach { container.drive.upload(it, container.settings.current.driveFolder) }
+                                }
+                                withContext(Dispatchers.Main) {
+                                    result.fold(
+                                        { toaster.show("Uploaded to Google Drive", ToastKind.SUCCESS) },
+                                        { e -> toaster.show(e.message ?: "Upload failed", ToastKind.ERROR) },
+                                    )
+                                }
+                            }
+                        }
                     },
                     onGoHome = { controller.focusInput() },
+                )
+                Screen.ACCOUNTS -> AccountsScreen(
+                    accounts = container.accounts,
+                    drive = container.drive,
+                    settings = settings,
+                    onChangeSettings = { container.settings.update(it) },
+                    onOpenUrl = { OsIntegration.openUrl(it) },
+                    onMessage = { msg, isError -> toaster.show(msg, if (isError) ToastKind.ERROR else ToastKind.SUCCESS) },
+                    onConnect = { controller.modal = ModalState.ConnectSite(it) },
                 )
                 Screen.SETTINGS -> {
                     LaunchedEffect(Unit) { refreshEngine() }
@@ -480,6 +556,18 @@ private fun MainLayout(
                         onRepairEngine = ::repairEngine,
                         onOpenLogs = { OsIntegration.open(AppDirs.logs) },
                         onShowLicenses = { controller.modal = ModalState.Licenses },
+                        onCheckAppUpdate = {
+                            checkingApp = true
+                            scope.launch {
+                                val r = runCatching { container.updater.check() }
+                                checkingApp = false
+                                r.fold(
+                                    { rel -> if (rel != null) controller.modal = ModalState.UpdateAvailable(rel) else toaster.show("You're on the latest version", ToastKind.INFO) },
+                                    { toaster.show("Couldn't check for updates", ToastKind.ERROR) },
+                                )
+                            }
+                        },
+                        checkingAppUpdate = checkingApp,
                     )
                 }
             }
@@ -538,3 +626,64 @@ private fun LicensesView(onClose: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun UpdateView(release: AppRelease, container: AppContainer, onExit: () -> Unit, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val installer = release.installer
+    Column(Modifier.widthIn(min = 460.dp, max = 640.dp).padding(24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("LinkLoad ${release.version} is available", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            app.linkload.ui.components.TipIconButton(AppIcons.Close, "Close", onClose)
+        }
+        Text("You have ${AppInfo.version}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (release.notes.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Text(release.notes, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().height(200.dp).verticalScroll(rememberScrollState()).padding(12.dp))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (busy) {
+            val p = progress
+            if (p == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            else androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(8.dp)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { OsIntegration.openUrl(release.pageUrl) }) { Text("Release page") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text("Later") }
+            if (Os.isWindows && installer != null) {
+                androidx.compose.material3.Button(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true; error = null
+                        scope.launch {
+                            try {
+                                val msi = container.updater.download(installer) { progress = it }
+                                if (container.downloads.activeCount > 0) container.downloads.cancelAll()
+                                container.updater.launchInstaller(msi)
+                                onExit() // the installer replaces the app; it must not be running
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                error = "Couldn't download the update: ${e.message}"
+                                busy = false
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("Download & install") }
+            } else {
+                androidx.compose.material3.Button(onClick = { OsIntegration.openUrl(installer?.url ?: release.pageUrl); onClose() }, shape = RoundedCornerShape(12.dp)) {
+                    Text("Download")
+                }
+            }
+        }
+    }
+}

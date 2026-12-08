@@ -7,6 +7,8 @@ enum class Platform(val displayName: String) {
     YOUTUBE("YouTube"),
     X("X"),
     TWITCH("Twitch"),
+    INSTAGRAM("Instagram"),
+    TIKTOK("TikTok"),
 }
 
 /** What a link points to. Refined for X posts once metadata is known (see [XPost.kind]). */
@@ -21,6 +23,14 @@ sealed interface LinkKind {
     data object Vod : LinkKind
     data object Clip : LinkKind
     data object TwitchLive : LinkKind
+    /** Instagram Reel. */
+    data object Reel : LinkKind
+    /** Instagram Story (needs sign-in). */
+    data object Story : LinkKind
+    /** TikTok photo slideshow (only its sound can be downloaded). */
+    data object Slideshow : LinkKind
+    /** Shortened link (vm.tiktok.com/…) — resolved by the engine. */
+    data object ShortLink : LinkKind
 
     val label: String
         get() = when (this) {
@@ -33,6 +43,10 @@ sealed interface LinkKind {
             Vod -> "VOD"
             Clip -> "Clip"
             TwitchLive -> "Live channel"
+            Reel -> "Reel"
+            Story -> "Story"
+            Slideshow -> "Photo slideshow"
+            ShortLink -> "Video"
         }
 }
 

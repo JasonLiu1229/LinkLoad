@@ -83,7 +83,7 @@ fun SetupScreen(
                     is ToolsState.Missing -> state.tools
                     is ToolsState.Installing -> state.progress.keys.toList()
                     is ToolsState.Failed -> state.missing
-                    else -> Tool.entries.toList()
+                    else -> Tool.entries.filter { it != Tool.GALLERY_DL }
                 }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     tools.forEach { tool ->

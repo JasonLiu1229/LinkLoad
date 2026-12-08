@@ -42,7 +42,7 @@ import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.DropdownSelector
 import app.linkload.ui.theme.Mono
 
-data class EngineInfo(val ytDlp: String?, val ffmpeg: String?, val deno: String?, val usingSystem: Boolean)
+data class EngineInfo(val ytDlp: String?, val ffmpeg: String?, val deno: String?, val usingSystem: Boolean, val galleryDl: String? = null)
 
 @Composable
 fun SettingsScreen(
@@ -56,6 +56,8 @@ fun SettingsScreen(
     onRepairEngine: () -> Unit,
     onOpenLogs: () -> Unit,
     onShowLicenses: () -> Unit,
+    onCheckAppUpdate: () -> Unit,
+    checkingAppUpdate: Boolean,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp)) {
         Column(Modifier.widthIn(max = 760.dp)) {
@@ -108,6 +110,11 @@ fun SettingsScreen(
                 Divider()
                 SwitchRow("Embed cover art", settings.embedThumbnail) { v -> onChange { it.copy(embedThumbnail = v) } }
                 SwitchRow("Embed title, artist and date", settings.embedMetadata) { v -> onChange { it.copy(embedMetadata = v) } }
+                SwitchRow(
+                    "Cut out sponsors and self-promo on YouTube",
+                    settings.removeSponsors,
+                    "Uses the community SponsorBlock database to remove sponsor reads, self-promotion and \"like and subscribe\" segments.",
+                ) { v -> onChange { it.copy(removeSponsors = v) } }
                 SwitchRow("Maximum compatibility", settings.maxCompatibility, "Re-encode to H.264/AAC so every player can open the file. Slower.") { v ->
                     onChange { it.copy(maxCompatibility = v) }
                 }
@@ -115,8 +122,19 @@ fun SettingsScreen(
 
             Section("Downloads") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Label("Parallel downloads", Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Label("Videos at the same time")
+                        Text("Video and audio downloads use lots of bandwidth and CPU.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     ChoiceChips(listOf(1, 2, 3, 4), settings.maxParallel, { it.toString() }, { n -> onChange { it.copy(maxParallel = n) } })
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Label("Photos at the same time")
+                        Text("Photo posts are small, so more can run in parallel.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    ChoiceChips(listOf(2, 4, 6, 8, 12), settings.maxParallelPhotos, { it.toString() }, { n -> onChange { it.copy(maxParallelPhotos = n) } })
                 }
                 Divider()
                 var template by remember(settings.filenameTemplate) { mutableStateOf(settings.filenameTemplate) }
@@ -143,6 +161,7 @@ fun SettingsScreen(
                     EngineRow("yt-dlp", engine.ytDlp)
                     EngineRow("ffmpeg", engine.ffmpeg)
                     EngineRow("Deno", engine.deno)
+                    EngineRow("gallery-dl", engine.galleryDl)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +181,14 @@ fun SettingsScreen(
             }
 
             Section("About") {
-                Text("LinkLoad 1.0.0", style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("LinkLoad ${app.linkload.core.update.AppInfo.version}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = onCheckAppUpdate, enabled = !checkingAppUpdate, shape = RoundedCornerShape(12.dp)) {
+                        if (checkingAppUpdate) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                        Text("Check for updates")
+                    }
+                }
+                SwitchRow("Check for new versions on launch", settings.autoCheckAppUpdates) { v -> onChange { it.copy(autoCheckAppUpdates = v) } }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Only download content you own or have permission to download. Respect each platform's Terms of Service and copyright.",

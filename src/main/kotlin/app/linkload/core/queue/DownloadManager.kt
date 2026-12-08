@@ -6,6 +6,10 @@ import app.linkload.core.model.ErrorKind
 import app.linkload.core.model.JobState
 import app.linkload.core.model.MediaOptions
 import app.linkload.core.model.OutputFormat
+import app.linkload.core.model.Platform
+import app.linkload.core.drive.GoogleDrive
+import app.linkload.core.gallery.GalleryDlCommands
+import app.linkload.core.gallery.GalleryOutputParser
 import app.linkload.core.model.Stage
 import app.linkload.core.model.UserError
 import app.linkload.core.platform.AppDirs
@@ -48,7 +52,13 @@ import kotlin.io.path.exists
 sealed interface DownloadEvent {
     data class Completed(val job: DownloadJob) : DownloadEvent
     data class Failed(val job: DownloadJob) : DownloadEvent
+    /** Saved locally, but the Google Drive upload failed. */
+    data class DriveUploadFailed(val job: DownloadJob, val message: String) : DownloadEvent
 }
+
+/** Photos are light, so they get their own, larger parallel pool. */
+val DownloadRequest.isPhotoJob: Boolean
+    get() = this is DownloadRequest.XImages || this is DownloadRequest.Gallery
 
 /**
  * Queue with limited parallelism, live progress, cancel, stop (live recordings) and retry.
@@ -59,6 +69,10 @@ class DownloadManager(
     private val settings: SettingsRepo,
     private val history: HistoryRepo,
     private val scope: CoroutineScope,
+    /** Private cookies file for a site (Accounts), or null when not connected. */
+    private val cookiesFor: (Platform) -> String? = { null },
+    /** Google Drive, for "upload after download"; null to disable. */
+    private val drive: GoogleDrive? = null,
 ) {
     private val log = LoggerFactory.getLogger(DownloadManager::class.java)
 
@@ -119,13 +133,19 @@ class DownloadManager(
     /** Re-run the scheduler, e.g. after the max-parallel setting changed. */
     fun schedule() {
         synchronized(lock) {
-            val max = settings.current.maxParallel.coerceIn(1, 6)
-            var free = max - running.size
-            if (free <= 0) return
+            val s = settings.current
+            val maxVideos = s.maxParallel.coerceIn(1, 6)
+            val maxPhotos = s.maxParallelPhotos.coerceIn(1, 16)
+            val runningJobs = _jobs.value.filter { running.containsKey(it.id) }
+            var freeVideos = maxVideos - runningJobs.count { !it.request.isPhotoJob }
+            var freePhotos = maxPhotos - runningJobs.count { it.request.isPhotoJob }
             val queued = _jobs.value.filter { it.state == JobState.QUEUED }.reversed() // oldest first
             for (job in queued) {
-                if (free <= 0) break
+                if (freeVideos <= 0 && freePhotos <= 0) break
                 if (running.containsKey(job.id)) continue
+                val photo = job.request.isPhotoJob
+                if (photo && freePhotos <= 0 || !photo && freeVideos <= 0) continue
+                if (photo) freePhotos-- else freeVideos--
                 updateJob(job.id) { it.copy(state = JobState.RUNNING, stage = Stage.FETCHING_INFO) }
                 val j = scope.launch(Dispatchers.IO) { execute(job.id) }
                 running[job.id] = j
@@ -135,7 +155,6 @@ class DownloadManager(
                     stopRequested.remove(job.id)
                     schedule()
                 }
-                free--
             }
         }
     }
@@ -152,9 +171,12 @@ class DownloadManager(
             val files = when (val r = job.request) {
                 is DownloadRequest.YtDlp -> runYtDlp(job, r)
                 is DownloadRequest.XImages -> runImages(job, r)
+                is DownloadRequest.Gallery -> runGallery(job, r)
             }
             if (files.isEmpty()) throw UserFacingException(UserError(ErrorKind.UNKNOWN, "The download finished but no file was saved."))
-            updateJob(id) { it.copy(state = JobState.COMPLETED, stage = Stage.DONE, progress = 1f, outputFiles = files, speed = null, eta = null) }
+            updateJob(id) { it.copy(outputFiles = files) }
+            uploadToDriveIfEnabled(id, files)
+            updateJob(id) { it.copy(state = JobState.COMPLETED, stage = Stage.DONE, progress = 1f, outputFiles = files, speed = null, eta = null, subLabel = null) }
             recordHistory(job(id)!!)
             _events.tryEmit(DownloadEvent.Completed(job(id)!!))
         } catch (e: CancellationException) {
@@ -203,6 +225,7 @@ class DownloadManager(
                 isWindows = Os.isWindows,
                 filenameTemplate = settings.current.filenameTemplate,
                 playlistTitle = r.playlistTitle,
+                cookiesFile = cookiesFor(r.link.platform),
             ),
         )
         val parser = YtDlpOutputParser(
@@ -337,6 +360,77 @@ class DownloadManager(
         return target
     }
 
+    // ------------------------------------------------------------------ gallery-dl (photo posts)
+
+    private suspend fun runGallery(job: DownloadJob, r: DownloadRequest.Gallery): List<Path> {
+        val gdl = tools.paths?.galleryDl ?: throw UserFacingException(
+            UserError(ErrorKind.TOOLS_MISSING, "The photo downloader (gallery-dl) isn't installed. Use Repair in Settings."),
+        )
+        val total = r.indices?.size ?: r.itemCount
+        val files = mutableListOf<Path>()
+        val errors = mutableListOf<String>()
+        val logLines = ArrayDeque<String>()
+        var exitCode = -1
+        updateJob(job.id) { it.copy(stage = Stage.DOWNLOADING_IMAGES, progress = 0f, subLabel = "0 of $total") }
+        val args = GalleryDlCommands.downloadArgs(gdl, r.url, job.destinationDir.toString(), cookiesFor(r.platform), r.indices)
+        try {
+            ProcessRunner.stream(args).collect { ev ->
+                when (ev) {
+                    is ProcessEvent.Started -> processes[job.id] = ev.process
+                    is ProcessEvent.Exited -> exitCode = ev.code
+                    is ProcessEvent.Line -> {
+                        logLines.addLast(ev.text); if (logLines.size > 400) logLines.removeFirst()
+                        when (val e = GalleryOutputParser.parse(ev.text, ev.stderr)) {
+                            is GalleryOutputParser.Event.File -> {
+                                val p = runCatching { Path.of(e.path) }.getOrNull()
+                                if (p != null) files.add(p)
+                                updateJob(job.id) {
+                                    it.copy(progress = if (total > 0) (files.size.toFloat() / total).coerceAtMost(1f) else null,
+                                        subLabel = "${files.size} of $total")
+                                }
+                            }
+                            is GalleryOutputParser.Event.Error -> errors += e.message
+                            null -> Unit
+                        }
+                    }
+                }
+            }
+        } finally {
+            updateJob(job.id) { it.copy(log = logLines.toList()) }
+        }
+        val saved = files.filter { it.exists() }
+        if (saved.isEmpty() || (exitCode != 0 && errors.isNotEmpty())) {
+            if (saved.isNotEmpty()) return saved // partial success: keep what we got
+            throw UserFacingException(GalleryOutputParser.mapError(errors, logLines.toList()))
+        }
+        return saved
+    }
+
+    // ------------------------------------------------------------------ Google Drive
+
+    private suspend fun uploadToDriveIfEnabled(id: String, files: List<Path>) {
+        val d = drive ?: return
+        if (!settings.current.driveAutoUpload || !d.isConnected) return
+        try {
+            uploadFiles(id, files)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("drive upload failed", e)
+            job(id)?.let { _events.tryEmit(DownloadEvent.DriveUploadFailed(it, e.message ?: "Upload failed")) }
+        }
+    }
+
+    private suspend fun uploadFiles(id: String, files: List<Path>) {
+        val d = drive ?: return
+        val folder = settings.current.driveFolder
+        updateJob(id) { it.copy(stage = Stage.UPLOADING, progress = 0f, speed = null, eta = null) }
+        files.forEachIndexed { i, f ->
+            updateJob(id) { it.copy(subLabel = if (files.size > 1) "File ${i + 1} of ${files.size}" else null) }
+            d.upload(f, folder) { p -> updateJob(id) { it.copy(progress = (i + p) / files.size) } }
+        }
+    }
+
     // ------------------------------------------------------------------ X images
 
     private suspend fun runImages(job: DownloadJob, r: DownloadRequest.XImages): List<Path> {
@@ -367,6 +461,7 @@ class DownloadManager(
     companion object {
         fun formatLabel(r: DownloadRequest): String = when (r) {
             is DownloadRequest.XImages -> if (r.photos.size == 1) "Image" else "${r.photos.size} images"
+            is DownloadRequest.Gallery -> (r.indices?.size ?: r.itemCount).let { n -> if (n == 1) "1 file" else "$n files" }
             is DownloadRequest.YtDlp -> {
                 val o: MediaOptions = r.options
                 val base = when (o.format) {

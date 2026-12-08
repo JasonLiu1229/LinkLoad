@@ -112,6 +112,8 @@ fun HomeScreen(
     timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
     onOpenRecent: (HistoryEntry) -> Unit,
     onShowAllRecent: () -> Unit,
+    onOpenSignInSettings: () -> Unit,
+    isSignedIn: (Platform) -> Boolean,
 ) {
     val s by vm.state.collectAsState()
     val scroll = rememberScrollState()
@@ -128,7 +130,7 @@ fun HomeScreen(
                         Text("Paste a link to get started", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Videos, Shorts, playlists, posts, VODs and clips from YouTube, X and Twitch.",
+                            "Videos, Shorts, Reels, playlists, posts, VODs and clips from YouTube, X, Twitch, Instagram and TikTok.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -173,6 +175,24 @@ fun HomeScreen(
                     )
                 }
 
+                val igLink = s.link?.takeIf { it.platform == Platform.INSTAGRAM }
+                if (igLink != null && !isSignedIn(igLink.platform)) {
+                    Spacer(Modifier.height(12.dp))
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(AppIcons.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "Instagram usually needs you signed in. Connect your account once in Accounts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onOpenSignInSettings) { Text("Connect") }
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(20.dp))
 
                 AnimatedContent(
@@ -184,14 +204,15 @@ fun HomeScreen(
                     when (preview) {
                         Preview.None -> Spacer(Modifier.height(0.dp))
                         is Preview.Loading -> SkeletonPreview()
-                        is Preview.Failed -> PreviewError(preview, onRetry = vm::retryPreview)
+                        is Preview.Failed -> PreviewError(preview, onRetry = vm::retryPreview, onOpenSignInSettings = onOpenSignInSettings)
                         is Preview.Media -> MediaPreview(preview.link.kind, preview.info, preview.link.platform)
                         is Preview.Post -> PostPreview(preview.post)
+                        is Preview.Gallery -> GalleryPreview(preview)
                     }
                 }
 
                 val p = s.preview
-                if (p is Preview.Media || p is Preview.Post) {
+                if (p is Preview.Media || p is Preview.Post || p is Preview.Gallery) {
                     Spacer(Modifier.height(16.dp))
                     OptionsPanel(s, vm, onOpenUrl, onCopyText, timelineFramesFor)
                     Spacer(Modifier.height(20.dp))
@@ -229,7 +250,7 @@ private fun PasteField(
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        placeholder = { Text("Paste a YouTube, X or Twitch link") },
+        placeholder = { Text("Paste a YouTube, X, Twitch, Instagram or TikTok link") },
         singleLine = true,
         shape = RoundedCornerShape(28.dp),
         textStyle = MaterialTheme.typography.bodyLarge,
@@ -300,7 +321,7 @@ private fun SkeletonPreview() = PreviewSurface {
 }
 
 @Composable
-private fun PreviewError(p: Preview.Failed, onRetry: () -> Unit) = PreviewSurface {
+private fun PreviewError(p: Preview.Failed, onRetry: () -> Unit, onOpenSignInSettings: () -> Unit) = PreviewSurface {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(AppIcons.Error, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(14.dp))
@@ -309,6 +330,10 @@ private fun PreviewError(p: Preview.Failed, onRetry: () -> Unit) = PreviewSurfac
             p.error.details?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (p.error.kind == app.linkload.core.model.ErrorKind.NEEDS_ACCOUNT || p.error.kind == app.linkload.core.model.ErrorKind.COOKIES) {
+            TextButton(onClick = onOpenSignInSettings) { Text("Sign-in settings") }
+            Spacer(Modifier.width(4.dp))
         }
         OutlinedButton(onClick = onRetry) { Text("Retry") }
     }
@@ -422,6 +447,7 @@ private fun OptionsPanel(
         when (val p = s.preview) {
             is Preview.Media -> MediaOptionsPanel(s, p, vm, onOpenUrl, timelineFramesFor)
             is Preview.Post -> PostOptionsPanel(s, p.post, vm, onCopyText)
+            is Preview.Gallery -> GalleryOptionsPanel(s, p, vm)
             else -> Unit
         }
     }
@@ -447,6 +473,14 @@ private fun MediaOptionsPanel(
             "This stream is live. LinkLoad records from now until you press Stop in Downloads, then saves an MP4.",
         )
         return
+    }
+
+    if (p.link.kind == LinkKind.Slideshow || (p.link.platform == Platform.TIKTOK && !info.hasVideo)) {
+        InfoBanner(
+            AppIcons.Music,
+            "This is a photo slideshow. Only its sound can be saved right now: the photo downloader (gallery-dl) isn't available" +
+                (if (app.linkload.core.platform.Os.isMac) ". Install it with: brew install gallery-dl" else "."),
+        )
     }
 
     // playlist choices
@@ -510,6 +544,11 @@ private fun MediaOptionsPanel(
                     vm.updateOptions { it.copy(embedThumbnail = v) }
                 }
                 ToggleRow("Embed title, artist and date", o.embedMetadata) { v -> vm.updateOptions { it.copy(embedMetadata = v) } }
+                if (p.link.platform == Platform.YOUTUBE && s.options.clip == null) {
+                    ToggleRow("Cut out sponsors, self-promo and \"subscribe\" reminders (SponsorBlock)", o.removeSponsors) { v ->
+                        vm.updateOptions { it.copy(removeSponsors = v) }
+                    }
+                }
                 if (p.link.platform == Platform.YOUTUBE && o.format == OutputFormat.MP4) {
                     ToggleRow("Download English subtitles", o.subtitles) { v -> vm.updateOptions { it.copy(subtitles = v) } }
                 }
@@ -713,6 +752,7 @@ private fun ActionRow(s: HomeState, destinationLabel: String, onDownload: (Boole
                     isCard -> "Create post card"
                     (p as? Preview.Media)?.info?.isLive == true -> "Start recording"
                     s.options.clip != null -> "Download clip"
+                    p is Preview.Gallery -> "Download ${s.selectedItems.size} file${if (s.selectedItems.size == 1) "" else "s"}"
                     else -> "Download"
                 },
                 style = MaterialTheme.typography.titleSmall,
@@ -760,6 +800,81 @@ private fun RecentStrip(recent: List<HistoryEntry>, onOpen: (HistoryEntry) -> Un
                             Text(e.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------- photo posts (gallery-dl)
+
+@Composable
+private fun GalleryPreview(p: Preview.Gallery) = PreviewSurface {
+    val info = p.info
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlatformBadge(p.link.platform)
+                Spacer(Modifier.width(8.dp))
+                val parts = listOfNotNull(
+                    info.photos.size.takeIf { it > 0 }?.let { "$it photo${if (it == 1) "" else "s"}" },
+                    info.videos.size.takeIf { it > 0 }?.let { "$it video${if (it == 1) "" else "s"}" },
+                    info.items.count { it.type == app.linkload.core.gallery.GalleryItemType.AUDIO }.takeIf { it > 0 }?.let { "sound" },
+                )
+                Text(parts.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            info.author?.let {
+                Spacer(Modifier.height(10.dp))
+                Text("@$it", style = MaterialTheme.typography.titleMedium)
+            }
+            info.caption?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryOptionsPanel(s: HomeState, p: Preview.Gallery, vm: HomeViewModel) {
+    val items = p.info.items
+    val all = s.selectedItems.size == items.size
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("${s.selectedItems.size} of ${items.size} selected · original quality", Modifier.weight(1f))
+            TextButton(onClick = { vm.selectAllItems(!all) }) { Text(if (all) "Select none" else "Select all") }
+        }
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items.forEach { item ->
+                val checked = item.index in s.selectedItems
+                Box(
+                    Modifier.size(140.dp).clip(RoundedCornerShape(12.dp))
+                        .border(if (checked) 3.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        .clickable { vm.toggleItem(item.index) },
+                ) {
+                    when (item.type) {
+                        app.linkload.core.gallery.GalleryItemType.PHOTO -> NetImage(item.url, Modifier.fillMaxSize())
+                        app.linkload.core.gallery.GalleryItemType.VIDEO -> {
+                            NetImage(item.thumbnail, Modifier.fillMaxSize())
+                            Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                                Icon(AppIcons.Play, "Video", tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        app.linkload.core.gallery.GalleryItemType.AUDIO -> Box(
+                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(AppIcons.Music, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(32.dp))
+                                Text("Sound", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                    }
+                    Checkbox(checked, { vm.toggleItem(item.index) }, Modifier.align(Alignment.TopEnd))
+                    Surface(color = Color.Black.copy(alpha = 0.6f), shape = RoundedCornerShape(6.dp), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+                        Text("${item.index}", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
                     }
                 }
             }

@@ -62,6 +62,7 @@ fun DownloadsScreen(
     onUpdateEngine: () -> Unit,
     onPickFolder: (DownloadJob) -> Unit,
     onGoHome: () -> Unit,
+    onOpenSignInSettings: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,7 +85,7 @@ fun DownloadsScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
                 items(jobs, key = { it.id }) { job ->
-                    JobRow(job, onCancel, onStop, onRetry, onRemove, onOpen, onReveal, onDetails, onRepairEngine, onUpdateEngine, onPickFolder)
+                    JobRow(job, onCancel, onStop, onRetry, onRemove, onOpen, onReveal, onDetails, onRepairEngine, onUpdateEngine, onPickFolder, onOpenSignInSettings)
                 }
             }
         }
@@ -104,6 +105,7 @@ private fun JobRow(
     onRepairEngine: () -> Unit,
     onUpdateEngine: () -> Unit,
     onPickFolder: (DownloadJob) -> Unit,
+    onOpenSignInSettings: () -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -156,7 +158,8 @@ private fun JobRow(
                     JobState.FAILED -> {
                         when (job.error?.kind) {
                             ErrorKind.TOOLS_MISSING -> TextButton(onClick = onRepairEngine) { Text("Repair") }
-                            ErrorKind.RATE_LIMITED -> TextButton(onClick = onUpdateEngine) { Text("Update engine") }
+                            ErrorKind.RATE_LIMITED, ErrorKind.ENGINE_OUTDATED -> TextButton(onClick = onUpdateEngine) { Text("Update engine") }
+                            ErrorKind.NEEDS_ACCOUNT, ErrorKind.COOKIES -> TextButton(onClick = onOpenSignInSettings) { Text("Sign-in settings") }
                             ErrorKind.DISK -> TextButton(onClick = { onPickFolder(job) }) { Text("Choose folder") }
                             else -> Unit
                         }

@@ -135,6 +135,35 @@ class ParsersTest {
         assertEquals("jpg", XPostParser.photoExtension("https://pbs.twimg.com/media/AbC.jpeg"))
     }
 
+    // ------------------------------------------------------------ cookie jars
+
+    private val jar = """
+        # Netscape HTTP Cookie File
+        .instagram.com	TRUE	/	TRUE	1800000000	sessionid	abc
+        #HttpOnly_.instagram.com	TRUE	/	TRUE	1790000000	csrftoken	def
+        .google.com	TRUE	/	TRUE	1800000000	SID	secret
+        www.bank.example	FALSE	/	TRUE	0	session	nope
+        .tiktok.com	TRUE	/	TRUE	0	tt_webid	1
+        broken line
+    """.trimIndent().replace("        ", "")
+
+    @Test fun cookieFilterKeepsOnlySite() {
+        val ig = app.linkload.core.accounts.SITE_AUTH.getValue(app.linkload.core.model.Platform.INSTAGRAM)
+        val out = app.linkload.core.accounts.CookieJar.filter(jar, ig)
+        assertTrue(out.contains("sessionid\tabc"))
+        assertTrue(out.contains("#HttpOnly_.instagram.com")) // HttpOnly cookies are real cookies
+        assertFalse(out.contains("bank"))
+        assertFalse(out.contains("google"))
+        assertTrue(app.linkload.core.accounts.CookieJar.isSignedIn(jar, ig))
+        assertEquals(1800000000L, app.linkload.core.accounts.CookieJar.authExpiry(jar, ig))
+    }
+
+    @Test fun cookieNotSignedIn() {
+        val tt = app.linkload.core.accounts.SITE_AUTH.getValue(app.linkload.core.model.Platform.TIKTOK)
+        assertFalse(app.linkload.core.accounts.CookieJar.isSignedIn(jar, tt)) // only tt_webid, no session
+        assertEquals(5, app.linkload.core.accounts.CookieJar.parse(jar).size)
+    }
+
     // ------------------------------------------------------------ formatting
 
     @Test fun durations() {

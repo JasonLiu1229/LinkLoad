@@ -47,7 +47,19 @@ data class Settings(
     val embedThumbnail: Boolean = true,
     val embedMetadata: Boolean = true,
     val maxCompatibility: Boolean = false,
+    /** Parallel video/audio downloads (heavy: bandwidth, ffmpeg). */
     val maxParallel: Int = 2,
+    /** Parallel photo downloads (light, so more at once). */
+    val maxParallelPhotos: Int = 6,
+    /** YouTube: cut sponsor, self-promo and "subscribe" segments using SponsorBlock. */
+    val removeSponsors: Boolean = true,
+    /** Google Drive: OAuth "Desktop app" client from the user's Google Cloud project. */
+    val driveClientId: String = "",
+    val driveClientSecret: String = "",
+    /** Upload every finished download to Google Drive. */
+    val driveAutoUpload: Boolean = false,
+    val driveFolder: String = "LinkLoad",
+    val autoCheckAppUpdates: Boolean = true,
     val filenameTemplate: String = YtDlpCommandBuilder.DEFAULT_TEMPLATE,
     val useSystemBinaries: Boolean = false,
     val autoUpdateEngine: Boolean = true,

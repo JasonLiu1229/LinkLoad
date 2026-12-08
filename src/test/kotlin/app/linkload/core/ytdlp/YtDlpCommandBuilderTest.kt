@@ -167,6 +167,39 @@ class YtDlpCommandBuilderTest {
         assertTrue("--flat-playlist" in a)
     }
 
+    @Test fun cookiesFile() {
+        val a = YtDlpCommandBuilder.downloadArgs(
+            YtDlpCommandBuilder.Input(link("https://www.instagram.com/reel/CpzNBoHjXRg/"), MediaOptions(), "/out", tools, "/tmp/f.txt", false, cookiesFile = "/data/instagram.cookies.txt"),
+        )
+        assertEquals("/data/instagram.cookies.txt", a.valueOf("--cookies"))
+        assertEquals("https://www.instagram.com/reel/CpzNBoHjXRg/", a.last())
+        assertEquals("/c.txt", YtDlpCommandBuilder.metadataArgs(link(video), tools, "/c.txt").valueOf("--cookies"))
+        assertFalse("--cookies" in args(video, MediaOptions()))
+        assertFalse("--cookies-from-browser" in a)
+    }
+
+    @Test fun sponsorBlock() {
+        assertEquals(YtDlpCommandBuilder.SPONSORBLOCK_CATEGORIES, args(video, MediaOptions(removeSponsors = true)).valueOf("--sponsorblock-remove"))
+        assertFalse("--sponsorblock-remove" in args(video, MediaOptions(removeSponsors = false)))
+        // not for clips (times would shift) or other sites
+        assertFalse("--sponsorblock-remove" in args(video, MediaOptions(removeSponsors = true, clip = ClipRange(1.0, 5.0))))
+        assertFalse("--sponsorblock-remove" in args("https://www.twitch.tv/videos/1234567890", MediaOptions(removeSponsors = true)))
+    }
+
+    @Test fun instagramCarousel() {
+        val post = link("https://www.instagram.com/p/C1a2B3c4D5e/")
+        assertTrue("--yes-playlist" in YtDlpCommandBuilder.metadataArgs(post, tools))
+        val a = args("https://www.instagram.com/p/C1a2B3c4D5e/", MediaOptions(playlist = true, playlistItems = listOf(2)))
+        assertTrue("--yes-playlist" in a)
+        assertEquals("2", a.valueOf("--playlist-items"))
+        assertTrue("--no-playlist" in YtDlpCommandBuilder.metadataArgs(link("https://www.instagram.com/reel/CpzNBoHjXRg/"), tools))
+    }
+
+    @Test fun tiktokClip() {
+        val a = args("https://www.tiktok.com/@scout2015/video/6718335390845095173", MediaOptions(clip = ClipRange(2.0, 9.5)))
+        assertEquals("*2-9.5", a.valueOf("--download-sections"))
+    }
+
     @Test fun noDenoOrFfmpegLocation() {
         val t = ToolPaths("yt-dlp", null, "ffmpeg", null)
         val a = YtDlpCommandBuilder.metadataArgs(link(video), t)

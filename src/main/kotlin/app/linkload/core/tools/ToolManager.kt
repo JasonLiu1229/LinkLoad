@@ -32,6 +32,7 @@ enum class Tool(val label: String) {
     YT_DLP("Download engine (yt-dlp)"),
     FFMPEG("Video converter (ffmpeg)"),
     DENO("YouTube helper (Deno)"),
+    GALLERY_DL("Photo downloader (gallery-dl)"),
 }
 
 data class ToolProgress(val tool: Tool, val fraction: Float?, val bytes: Long, val totalBytes: Long?, val done: Boolean = false, val error: String? = null)
@@ -75,6 +76,13 @@ class ToolManager(
     private val ffmpegPath get() = bundled("ffmpeg")
     private val ffprobePath get() = bundled("ffprobe")
     private val denoPath get() = bundled("deno")
+    private val galleryDlPath get() = bundled("gallery-dl")
+
+    /** gallery-dl ships standalone builds for Windows and x64 Linux only; macOS uses Homebrew's. */
+    val canInstallGalleryDl: Boolean get() = Os.isWindows || (Os.type == OsType.LINUX && Os.arch == "x64")
+
+    private fun galleryDlLocation(): String? =
+        galleryDlPath.takeIf { it.isRegularFile() }?.toString() ?: findOnPath("gallery-dl")?.toString()
 
     /** Checks which tools are present and publishes [state]. */
     suspend fun check(): ToolsState = withContext(Dispatchers.IO) {
@@ -89,7 +97,7 @@ class ToolManager(
             }
             if (missing.isEmpty()) {
                 ToolsState.Ready(
-                    ToolPaths(ytdlp.toString(), ffmpeg!!.parent?.toString(), ffmpeg.toString(), deno?.toString()),
+                    ToolPaths(ytdlp.toString(), ffmpeg!!.parent?.toString(), ffmpeg.toString(), deno?.toString(), findOnPath("gallery-dl")?.toString()),
                     usingSystem = true,
                 )
             } else ToolsState.Failed("Couldn't find ${missing.joinToString { it.label }} on your PATH.", missing)
@@ -106,7 +114,7 @@ class ToolManager(
     }
 
     private fun readyBundled() = ToolsState.Ready(
-        ToolPaths(ytDlpPath.toString(), binDir.toString(), ffmpegPath.toString(), denoPath.toString()),
+        ToolPaths(ytDlpPath.toString(), binDir.toString(), ffmpegPath.toString(), denoPath.toString(), galleryDlLocation()),
         usingSystem = false,
     )
 
@@ -133,6 +141,7 @@ class ToolManager(
                     Tool.YT_DLP -> installYtDlp { report(it) }
                     Tool.FFMPEG -> installFfmpeg { report(it) }
                     Tool.DENO -> installDeno { report(it) }
+                    Tool.GALLERY_DL -> installGalleryDl { report(it) }
                 }
                 report(progress.getValue(tool).copy(fraction = 1f, done = true))
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -273,21 +282,56 @@ class ToolManager(
             Tool.YT_DLP -> listOf(p.ytDlp, "--version")
             Tool.FFMPEG -> listOf(p.ffmpeg, "-version")
             Tool.DENO -> listOf(p.deno ?: return null, "--version")
+            Tool.GALLERY_DL -> listOf(p.galleryDl ?: return null, "--version")
         }
         return runCatching { ProcessRunner.run(args, timeoutMs = 20_000) }.getOrNull()
             ?.takeIf { it.exitCode == 0 }?.stdout?.lineSequence()?.firstOrNull()?.let { line ->
                 when (tool) {
                     Tool.FFMPEG -> line.removePrefix("ffmpeg version ").substringBefore(" ")
                     Tool.DENO -> line.removePrefix("deno ").substringBefore(" ")
-                    Tool.YT_DLP -> line.trim()
+                    Tool.YT_DLP, Tool.GALLERY_DL -> line.trim()
                 }
             }
     }
 
     /** Deletes bundled tools and downloads them again. */
     suspend fun repair() = withContext(Dispatchers.IO) {
-        listOf(ytDlpPath, ffmpegPath, ffprobePath, denoPath).forEach { Files.deleteIfExists(it) }
+        listOf(ytDlpPath, ffmpegPath, ffprobePath, denoPath, galleryDlPath).forEach { Files.deleteIfExists(it) }
         installMissing()
+        ensureGalleryDl()
+    }
+
+    /**
+     * Installs gallery-dl in the background when the main tools are ready but it's missing (it's optional:
+     * only photo posts need it). Returns true when it's available afterwards.
+     */
+    suspend fun ensureGalleryDl(): Boolean = withContext(Dispatchers.IO) {
+        val ready = state.value as? ToolsState.Ready ?: return@withContext false
+        if (ready.paths.galleryDl != null) return@withContext true
+        if (ready.usingSystem || !canInstallGalleryDl) return@withContext false
+        try {
+            installGalleryDl { }
+            _state.value = ready.copy(paths = ready.paths.copy(galleryDl = galleryDlLocation()))
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("gallery-dl install failed: {}", e.message)
+            false
+        }
+    }
+
+    private suspend fun installGalleryDl(report: (ToolProgress) -> Unit) {
+        val asset = if (Os.isWindows) "gallery-dl.exe" else "gallery-dl.bin"
+        // Development moved to Codeberg; ask its (Forgejo) API for the latest release, with a known version as fallback.
+        val latest = runCatching {
+            val body = fetchText("https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest")
+            Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+/${Regex.escape(asset)})\"").find(body)?.groupValues?.get(1)
+        }.getOrNull()
+        val urls = listOfNotNull(latest, "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.21/$asset")
+        val tmp = binDir.resolve("$asset.download")
+        downloadFirst(urls, tmp) { d, t -> report(ToolProgress(Tool.GALLERY_DL, t?.let { d.toFloat() / it }, d, t)) }
+        moveExecutable(tmp, galleryDlPath)
     }
 
     // ------------------------------------------------------------------ helpers

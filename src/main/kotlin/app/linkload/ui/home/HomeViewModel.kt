@@ -15,6 +15,9 @@ import app.linkload.core.model.Platform
 import app.linkload.core.model.UserError
 import app.linkload.core.model.XPost
 import app.linkload.core.model.XPostKind
+import app.linkload.core.gallery.GalleryDlClient
+import app.linkload.core.gallery.GalleryInfo
+import app.linkload.core.gallery.GalleryItemType
 import app.linkload.core.queue.DownloadManager
 import app.linkload.core.storage.SettingsRepo
 import app.linkload.core.x.XService
@@ -36,6 +39,8 @@ sealed interface Preview {
     data class Media(val link: DetectedLink, val info: MediaInfo) : Preview
     data class Post(val link: DetectedLink, val post: XPost) : Preview
     data class Failed(val link: DetectedLink, val error: UserError) : Preview
+    /** A photo post (or mixed carousel) listed by gallery-dl. [url] is what gets downloaded. */
+    data class Gallery(val link: DetectedLink, val url: String, val info: GalleryInfo) : Preview
 }
 
 /** What to do with an X post. */
@@ -48,6 +53,8 @@ data class HomeState(
     val options: MediaOptions = MediaOptions(),
     /** Indices into post.photos. */
     val selectedPhotos: Set<Int> = emptySet(),
+    /** 1-based gallery item indices to download. */
+    val selectedItems: Set<Int> = emptySet(),
     /** 1-based playlist indices; null = all. */
     val playlistSelection: Set<Int>? = null,
     val xMode: XMode = XMode.VIDEO,
@@ -64,7 +71,8 @@ data class HomeState(
             if (p.info.playlist != null || p.info.isLive || options.playlist || options.liveRecording) return null
             if (options.format == OutputFormat.GIF) return null
             val okKind = when (p.link.kind) {
-                LinkKind.Video, LinkKind.Short, LinkKind.YouTubeLive, is LinkKind.VideoInPlaylist, LinkKind.Vod, LinkKind.Clip -> true
+                LinkKind.Video, LinkKind.Short, LinkKind.YouTubeLive, is LinkKind.VideoInPlaylist, LinkKind.Vod, LinkKind.Clip,
+                LinkKind.Reel, LinkKind.Post, LinkKind.Story, LinkKind.ShortLink -> true
                 else -> false
             }
             val d = p.info.durationSeconds?.toDouble() ?: return null
@@ -74,6 +82,7 @@ data class HomeState(
     val canDownload: Boolean
         get() = !starting && when (val p = preview) {
             is Preview.Media -> !(options.playlist && playlistSelection?.isEmpty() == true)
+            is Preview.Gallery -> selectedItems.isNotEmpty()
             is Preview.Post -> when (xMode) {
                 XMode.IMAGES -> selectedPhotos.isNotEmpty()
                 XMode.VIDEO -> p.post.videos.isNotEmpty() || p.post.gifs.isNotEmpty()
@@ -85,6 +94,7 @@ data class HomeState(
 
 class HomeViewModel(
     private val ytDlp: YtDlpClient,
+    private val gallery: GalleryDlClient,
     private val x: XService,
     private val downloads: DownloadManager,
     private val settings: SettingsRepo,
@@ -107,6 +117,7 @@ class HomeViewModel(
             embedThumbnail = s.embedThumbnail,
             embedMetadata = s.embedMetadata,
             maxCompatibility = s.maxCompatibility,
+            removeSponsors = s.removeSponsors,
         )
     }
 
@@ -163,19 +174,22 @@ class HomeViewModel(
         fetchJob?.cancel()
         _state.update {
             it.copy(
-                preview = Preview.Loading(link), options = defaultOptions(), selectedPhotos = emptySet(),
+                preview = Preview.Loading(link), options = defaultOptions(), selectedPhotos = emptySet(), selectedItems = emptySet(),
                 playlistSelection = null, showMore = false,
             )
         }
         fetchJob = scope.launch {
             delay(debounceMs)
             val preview = try {
-                when (link.platform) {
-                    Platform.X -> Preview.Post(link, x.fetchPost(link))
-                    else -> Preview.Media(link, ytDlp.fetchInfo(link))
+                when {
+                    link.platform == Platform.X -> Preview.Post(link, x.fetchPost(link))
+                    prefersGallery(link) && gallery.isAvailable -> galleryOr(link) { mediaPreview(link) }
+                    else -> mediaPreview(link)
                 }
             } catch (e: UserFacingException) {
-                Preview.Failed(link, e.error)
+                // photo-only posts: yt-dlp finds no video, gallery-dl can still get the pictures
+                if (e.error.kind == ErrorKind.NO_VIDEO && gallery.isAvailable) galleryOr(link) { Preview.Failed(link, e.error) }
+                else Preview.Failed(link, e.error)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -186,8 +200,30 @@ class HomeViewModel(
         }
     }
 
+    /** Instagram posts (photos/carousels) and TikTok slideshows are gallery-dl's job. */
+    private fun prefersGallery(link: DetectedLink) =
+        (link.platform == Platform.INSTAGRAM && link.kind == LinkKind.Post) || link.kind == LinkKind.Slideshow
+
+    private suspend fun mediaPreview(link: DetectedLink): Preview {
+        val info = ytDlp.fetchInfo(link)
+        // A TikTok short link can turn out to be a slideshow: show its photos instead of just the sound.
+        if (link.platform == Platform.TIKTOK && !info.hasVideo && gallery.isAvailable) {
+            val url = info.webpageUrl ?: link.canonicalUrl
+            return runCatching { Preview.Gallery(link, url, gallery.list(link, url)) }.getOrElse { Preview.Media(link, info) }
+        }
+        return Preview.Media(link, info)
+    }
+
+    private suspend fun galleryOr(link: DetectedLink, fallback: suspend () -> Preview): Preview = try {
+        Preview.Gallery(link, link.canonicalUrl, gallery.list(link))
+    } catch (e: UserFacingException) {
+        if (link.platform == Platform.INSTAGRAM && e.error.kind != ErrorKind.NEEDS_ACCOUNT) runCatching { fallback() }.getOrElse { Preview.Failed(link, e.error) }
+        else Preview.Failed(link, e.error)
+    }
+
     /** Picks sensible defaults once metadata arrives (PLAN §4.2). */
     private fun applyDefaultsFor(s: HomeState): HomeState = when (val p = s.preview) {
+        is Preview.Gallery -> s.copy(selectedItems = p.info.items.map { it.index }.toSet())
         is Preview.Post -> {
             val mode = when (p.post.kind) {
                 XPostKind.VIDEO, XPostKind.GIF -> XMode.VIDEO
@@ -253,6 +289,15 @@ class HomeViewModel(
         s.copy(playlistSelection = if (next == all) null else next)
     }
 
+    fun toggleItem(index: Int) = _state.update {
+        it.copy(selectedItems = if (index in it.selectedItems) it.selectedItems - index else it.selectedItems + index)
+    }
+
+    fun selectAllItems(all: Boolean) = _state.update { s ->
+        val items = (s.preview as? Preview.Gallery)?.info?.items ?: return@update s
+        s.copy(selectedItems = if (all) items.map { it.index }.toSet() else emptySet())
+    }
+
     fun selectAllPlaylist(all: Boolean) = _state.update { it.copy(playlistSelection = if (all) null else emptySet()) }
 
     // ------------------------------------------------------------------ download
@@ -275,6 +320,18 @@ class HomeViewModel(
                     thumbnail = p.info.thumbnail,
                     options = s.options.copy(playlistItems = items),
                     playlistTitle = playlist?.title?.takeIf { s.options.playlist },
+                )
+            }
+            is Preview.Gallery -> {
+                val all = p.info.items.map { it.index }
+                val chosen = s.selectedItems.sorted()
+                DownloadRequest.Gallery(
+                    link = p.link,
+                    url = p.url,
+                    title = p.info.title,
+                    thumbnail = p.info.items.firstOrNull { it.index in s.selectedItems }?.let { it.thumbnail ?: it.url.takeIf { _ -> it.type == GalleryItemType.PHOTO } },
+                    indices = chosen.takeIf { it.size != all.size },
+                    itemCount = all.size,
                 )
             }
             is Preview.Post -> when (s.xMode) {

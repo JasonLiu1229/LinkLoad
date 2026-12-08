@@ -150,6 +150,58 @@ class LinkDetectorTest {
     @Test fun twitchDirectoryUnsupported() { fail("https://www.twitch.tv/directory") }
     @Test fun twitchHomeUnsupported() { fail("https://www.twitch.tv/") }
 
+    // ------------------------------------------------------------ Instagram
+
+    @Test fun instagramReel() {
+        val l = ok("https://www.instagram.com/reel/CpzNBoHjXRg/?igsh=cWFhN3R1enA3bjg0")
+        assertEquals(Platform.INSTAGRAM, l.platform)
+        assertEquals(LinkKind.Reel, l.kind)
+        assertEquals("CpzNBoHjXRg", l.id)
+        assertEquals("https://www.instagram.com/reel/CpzNBoHjXRg/", l.canonicalUrl)
+    }
+
+    @Test fun instagramReelsPlural() = assertEquals(LinkKind.Reel, ok("instagram.com/reels/CpzNBoHjXRg").kind)
+    @Test fun instagramReelWithUser() = assertEquals("CpzNBoHjXRg", ok("https://www.instagram.com/some.user/reel/CpzNBoHjXRg/").id)
+
+    @Test fun instagramPost() {
+        val l = ok("https://www.instagram.com/p/C1a2B3c4D5e/?img_index=2")
+        assertEquals(LinkKind.Post, l.kind)
+        assertEquals("https://www.instagram.com/p/C1a2B3c4D5e/", l.canonicalUrl)
+    }
+
+    @Test fun instagramTv() = assertEquals(LinkKind.Video, ok("https://www.instagram.com/tv/C1a2B3c4D5e/").kind)
+    @Test fun instagramShortHost() = assertEquals(LinkKind.Post, ok("https://instagr.am/p/C1a2B3c4D5e/").kind)
+    @Test fun instagramMobile() = assertEquals(LinkKind.Reel, ok("https://m.instagram.com/reel/CpzNBoHjXRg/").kind)
+
+    @Test fun instagramStory() {
+        val l = ok("https://www.instagram.com/stories/some_user/3456789012345678901/")
+        assertEquals(LinkKind.Story, l.kind)
+        assertEquals("some_user", l.owner)
+    }
+
+    @Test fun instagramProfileUnsupported() { fail("https://www.instagram.com/some_user/") }
+    @Test fun instagramExploreUnsupported() { fail("https://www.instagram.com/explore/") }
+
+    // ------------------------------------------------------------ TikTok
+
+    @Test fun tiktokVideo() {
+        val l = ok("https://www.tiktok.com/@scout2015/video/6718335390845095173?is_from_webapp=1&sender_device=pc")
+        assertEquals(Platform.TIKTOK, l.platform)
+        assertEquals(LinkKind.Video, l.kind)
+        assertEquals("6718335390845095173", l.id)
+        assertEquals("scout2015", l.owner)
+        assertEquals("https://www.tiktok.com/@scout2015/video/6718335390845095173", l.canonicalUrl)
+    }
+
+    @Test fun tiktokPhoto() = assertEquals(LinkKind.Slideshow, ok("https://www.tiktok.com/@user.name/photo/7301234567890123456").kind)
+    @Test fun tiktokVm() = assertEquals(LinkKind.ShortLink, ok("https://vm.tiktok.com/ZMabc123/").kind)
+    @Test fun tiktokVt() = assertEquals("https://vt.tiktok.com/ZSxyz789/", ok("vt.tiktok.com/ZSxyz789").canonicalUrl)
+    @Test fun tiktokT() = assertEquals(LinkKind.ShortLink, ok("https://www.tiktok.com/t/ZTRabc123/").kind)
+    @Test fun tiktokMobileV() = assertEquals("6718335390845095173", ok("https://m.tiktok.com/v/6718335390845095173.html").id)
+    @Test fun tiktokEmbed() = assertEquals("6718335390845095173", ok("https://www.tiktok.com/embed/v2/6718335390845095173").id)
+    @Test fun tiktokProfileUnsupported() { fail("https://www.tiktok.com/@scout2015") }
+    @Test fun tiktokLookalike() { fail("https://tiktok.com.example.net/@a/video/6718335390845095173") }
+
     // ------------------------------------------------------------ junk
 
     @Test fun blankIsEmpty() = assertIs<DetectionResult.Empty>(LinkDetector.detect("   "))

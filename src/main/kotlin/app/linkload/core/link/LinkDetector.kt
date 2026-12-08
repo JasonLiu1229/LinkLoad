@@ -18,8 +18,8 @@ sealed interface DetectionResult {
  */
 object LinkDetector {
 
-    const val UNSUPPORTED_MESSAGE = "That link isn't from YouTube, X or Twitch."
-    private const val NOT_A_LINK_MESSAGE = "This doesn't look like a YouTube, X or Twitch link."
+    const val UNSUPPORTED_MESSAGE = "That link isn't from YouTube, X, Twitch, Instagram or TikTok."
+    private const val NOT_A_LINK_MESSAGE = "This doesn't look like a YouTube, X, Twitch, Instagram or TikTok link."
 
     private val YT_ID = Regex("^[A-Za-z0-9_-]{11}$")
     private val YT_LIST = Regex("^[A-Za-z0-9_-]{10,}$")
@@ -36,6 +36,13 @@ object LinkDetector {
         "twittpr.com", "fxtwitter.net",
     )
     private val TWITCH_HOSTS = setOf("twitch.tv", "clips.twitch.tv")
+    private val INSTAGRAM_HOSTS = setOf("instagram.com", "instagr.am", "ddinstagram.com", "kkinstagram.com")
+    private val TIKTOK_HOSTS = setOf("tiktok.com", "vm.tiktok.com", "vt.tiktok.com")
+    private val IG_SHORTCODE = Regex("^[A-Za-z0-9_-]{5,40}$")
+    private val IG_USER = Regex("^[A-Za-z0-9_.]{1,30}$")
+    private val NUMERIC_ID = Regex("^\\d{5,25}$")
+    private val TT_USER = Regex("^@[A-Za-z0-9_.]{1,40}$")
+    private val TT_SHORT = Regex("^[A-Za-z0-9]{5,20}$")
 
     /** Twitch first-level paths that are not channels. */
     private val TWITCH_RESERVED = setOf(
@@ -57,6 +64,8 @@ object LinkDetector {
             host in YOUTUBE_HOSTS -> detectYouTube(host, segments, query)
             host in X_HOSTS -> detectX(segments)
             host in TWITCH_HOSTS -> detectTwitch(host, segments)
+            host in INSTAGRAM_HOSTS -> detectInstagram(segments)
+            host in TIKTOK_HOSTS -> detectTikTok(host, segments)
             else -> return DetectionResult.Failure(UNSUPPORTED_MESSAGE)
         }
         return if (link != null) DetectionResult.Success(link)
@@ -66,6 +75,8 @@ object LinkDetector {
     private fun unsupportedPageMessage(host: String): String = when (host) {
         in YOUTUBE_HOSTS -> "That YouTube page isn't a video, Short or playlist."
         in X_HOSTS -> "That X link isn't a post. Open the post and copy its link."
+        in INSTAGRAM_HOSTS -> "That Instagram page isn't a post, Reel or Story. Open it and copy its link."
+        in TIKTOK_HOSTS -> "That TikTok page isn't a video. Open the video and copy its link."
         else -> "That Twitch page isn't a VOD, clip or channel."
     }
 
@@ -207,6 +218,64 @@ object LinkDetector {
             }
             "video", "v" -> seg.getOrNull(2)?.takeIf { TWITCH_VOD_ID.matches(it) }?.let { id ->
                 DetectedLink(Platform.TWITCH, LinkKind.Vod, "https://www.twitch.tv/videos/$id", id, owner = channel)
+            }
+            else -> null
+        }
+    }
+
+    // ---------------------------------------------------------------- Instagram
+
+    private fun detectInstagram(seg: List<String>): DetectedLink? {
+        // Optional leading username: /{user}/reel/{code}/ and /{user}/p/{code}/
+        val rest = if (seg.size >= 3 && seg[1].lowercase() in setOf("p", "reel", "reels", "tv") && IG_USER.matches(seg[0])) seg.drop(1) else seg
+        val first = rest.firstOrNull()?.lowercase() ?: return null
+        return when (first) {
+            "p", "reel", "reels", "tv" -> {
+                val code = rest.getOrNull(1)?.takeIf { IG_SHORTCODE.matches(it) } ?: return null
+                val kind = when (first) {
+                    "p" -> LinkKind.Post
+                    "tv" -> LinkKind.Video
+                    else -> LinkKind.Reel
+                }
+                val path = if (first == "p") "p" else if (first == "tv") "tv" else "reel"
+                DetectedLink(Platform.INSTAGRAM, kind, "https://www.instagram.com/$path/$code/", code)
+            }
+            "stories" -> {
+                val user = rest.getOrNull(1)?.takeIf { IG_USER.matches(it) && it != "highlights" } ?: return null
+                val id = rest.getOrNull(2)?.takeIf { NUMERIC_ID.matches(it) } ?: return null
+                DetectedLink(Platform.INSTAGRAM, LinkKind.Story, "https://www.instagram.com/stories/$user/$id/", id, owner = user)
+            }
+            else -> null
+        }
+    }
+
+    // ---------------------------------------------------------------- TikTok
+
+    private fun detectTikTok(host: String, seg: List<String>): DetectedLink? {
+        if (host == "vm.tiktok.com" || host == "vt.tiktok.com") {
+            val code = seg.firstOrNull()?.takeIf { TT_SHORT.matches(it) } ?: return null
+            return DetectedLink(Platform.TIKTOK, LinkKind.ShortLink, "https://$host/$code/", code)
+        }
+        val first = seg.firstOrNull() ?: return null
+        return when {
+            first == "t" -> seg.getOrNull(1)?.takeIf { TT_SHORT.matches(it) }?.let { code ->
+                DetectedLink(Platform.TIKTOK, LinkKind.ShortLink, "https://www.tiktok.com/t/$code/", code)
+            }
+            TT_USER.matches(first) -> {
+                val user = first.removePrefix("@")
+                val id = seg.getOrNull(2)?.takeIf { NUMERIC_ID.matches(it) } ?: return null
+                when (seg.getOrNull(1)?.lowercase()) {
+                    "video" -> DetectedLink(Platform.TIKTOK, LinkKind.Video, "https://www.tiktok.com/@$user/video/$id", id, owner = user)
+                    "photo" -> DetectedLink(Platform.TIKTOK, LinkKind.Slideshow, "https://www.tiktok.com/@$user/photo/$id", id, owner = user)
+                    else -> null
+                }
+            }
+            // m.tiktok.com/v/{id}.html and /embed/v2/{id}
+            first == "v" -> seg.getOrNull(1)?.removeSuffix(".html")?.takeIf { NUMERIC_ID.matches(it) }?.let { id ->
+                DetectedLink(Platform.TIKTOK, LinkKind.Video, "https://www.tiktok.com/@_/video/$id", id)
+            }
+            first == "embed" -> seg.lastOrNull()?.takeIf { NUMERIC_ID.matches(it) }?.let { id ->
+                DetectedLink(Platform.TIKTOK, LinkKind.Video, "https://www.tiktok.com/@_/video/$id", id)
             }
             else -> null
         }

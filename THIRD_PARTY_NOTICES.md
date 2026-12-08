@@ -27,6 +27,7 @@ Platform badges use plain colored dots with the platform name, not the platforms
 | yt-dlp | The Unlicense | https://github.com/yt-dlp/yt-dlp |
 | FFmpeg / FFprobe (GPL builds) | GPL v3 (build includes GPL components such as libx264) | Windows/Linux: https://github.com/yt-dlp/FFmpeg-Builds (fallback https://github.com/BtbN/FFmpeg-Builds) · macOS: https://ffmpeg.martin-riedl.de (fallback https://evermeet.cx/ffmpeg/) |
 | Deno | MIT License | https://github.com/denoland/deno |
+| gallery-dl (photos; optional) | GPL v2 | https://github.com/mikf/gallery-dl (binaries from https://codeberg.org/mikf/gallery-dl) |
 
 FFmpeg is fetched from its publishers at runtime instead of being shipped inside LinkLoad. If you bundle it in an
 installer, include its license and a source offer.
@@ -37,6 +38,9 @@ installer, include its license and a source offer.
 |---|---|
 | FxTwitter API (`api.fxtwitter.com`) | Third-party service for public X post data. It may change or go offline; LinkLoad falls back to vxTwitter and shows a friendly error. https://github.com/FxEmbed/FxEmbed |
 | vxTwitter API (`api.vxtwitter.com`) | Fallback for X post data. https://github.com/dylanpdx/BetterTwitFix |
+| SponsorBlock (`sponsor.ajay.app`, via yt-dlp) | Community-submitted segment data, CC BY-NC-SA 4.0. https://sponsor.ajay.app |
+| Google Drive API | Only when you connect Drive with your own OAuth client; scope `drive.file`. |
+| GitHub Releases API | Checks for new LinkLoad versions. |
 
 ## Responsible use
 

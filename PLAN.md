@@ -427,6 +427,22 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - **Platform badges** are brand-colored dots with the platform name rather than the companies' logos.
 - **ffmpeg sources**: yt-dlp's own FFmpeg builds for Windows/Linux (BtbN as fallback), martin-riedl.de for macOS (evermeet as fallback).
 
+### 2026-12-08 — Instagram + TikTok
+- New platforms `INSTAGRAM` (Reels `/reel/` `/reels/`, posts `/p/` incl. `/{user}/reel|p/`, IGTV `/tv/`, Stories `/stories/{user}/{id}`, hosts instagram.com, instagr.am, ddinstagram.com) and `TIKTOK` (`/@user/video/{id}`, `/@user/photo/{id}` slideshows, `vm.`/`vt.tiktok.com` and `/t/` short links, `m.tiktok.com/v/{id}.html`, `/embed/v2/{id}`). YouTube Shorts were already supported.
+- Instagram carousels are fetched with `--yes-playlist` and reuse the playlist picker; clipping now also works for Reels/TikToks.
+- **Browser sign-in** (Settings → Sign-in): yt-dlp `--cookies-from-browser <browser>`, used for Instagram/TikTok only unless "also use for YouTube, X and Twitch" is on. Instagram generally requires it. On Windows, Chrome 127+ app-bound cookie encryption makes Chromium browsers fail, so the UI recommends Firefox.
+- New friendly errors: `COOKIES` (couldn't read browser sign-in), `ENGINE_OUTDATED` (e.g. impersonation errors → update engine), `NO_VIDEO` (photo-only posts). `NEEDS_ACCOUNT` now points to the sign-in setting; Home and Downloads show a "Sign-in settings" button.
+- Known gaps: Instagram photo posts and TikTok slides (images) aren't downloadable through yt-dlp; candidate: add gallery-dl as an optional tool.
+
+### 2026-12-08 — Accounts tab, photos, Drive, updater, SponsorBlock
+- **Accounts tab** replaces Settings → Sign-in. "Connect" exports the site's cookies once from a chosen browser (`yt-dlp --cookies-from-browser B --cookies tmp` against a dummy URL), keeps only that site's domains, and checks for its login cookie (e.g. Instagram `sessionid`, X `auth_token`). Stored per site in the data dir (`accounts/{platform}.cookies.txt`, owner-only); downloads pass `--cookies FILE`. Importing a cookies.txt also works.
+- **Photos via gallery-dl** (optional tool, auto-installed on Windows/Linux in the background): Instagram photo posts/carousels and TikTok slideshows get a grid picker; `DownloadRequest.Gallery` with `--range`.
+- **Separate parallel pools**: `maxParallel` (videos) and `maxParallelPhotos` (photos: X images + gallery jobs, default 6).
+- **Google Drive**: OAuth installed-app flow (PKCE + loopback), `drive.file` scope, resumable upload; auto-upload after each download or per item from the Library. Needs the user's own Desktop OAuth client.
+- **Updater**: GitHub Releases `latest`; Windows downloads the `.msi` and runs `msiexec /passive`, then quits; other OSes open the download. Version comes from `-PappVersion` → generated `linkload-version.txt`. Release workflow builds all three installers on tags.
+- Version bumped to **1.1.0** (default `appVersion` in build.gradle.kts).
+- **SponsorBlock**: `--sponsorblock-remove sponsor,selfpromo,interaction` for full YouTube videos (not clips, lives or GIFs).
+
 **To do next**
 1. `./gradlew run` on Windows/macOS/Linux and fix compile errors from Compose/FileKit API drift, if any.
 2. Work through the manual checklist in §9, especially clipping on a long YouTube video and a Twitch VOD.
