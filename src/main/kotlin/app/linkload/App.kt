@@ -1,0 +1,534 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package app.linkload
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import app.linkload.core.model.DownloadJob
+import app.linkload.core.model.Platform
+import app.linkload.core.model.XPost
+import app.linkload.core.platform.AppDirs
+import app.linkload.core.platform.Os
+import app.linkload.core.platform.OsIntegration
+import app.linkload.core.queue.DownloadEvent
+import app.linkload.core.storage.HistoryEntry
+import app.linkload.core.storage.LibraryView
+import app.linkload.core.storage.ThemeMode
+import app.linkload.core.tools.Tool
+import app.linkload.core.tools.ToolsState
+import app.linkload.core.tools.UpdateResult
+import app.linkload.ui.card.PostCardEditor
+import app.linkload.ui.components.Modal
+import app.linkload.ui.components.ToastAction
+import app.linkload.ui.components.ToastHost
+import app.linkload.ui.components.ToastKind
+import app.linkload.ui.downloads.DownloadsScreen
+import app.linkload.ui.home.HomeScreen
+import app.linkload.ui.library.LibraryActions
+import app.linkload.ui.library.LibraryScreen
+import app.linkload.ui.settings.EngineInfo
+import app.linkload.ui.settings.SettingsScreen
+import app.linkload.ui.setup.SetupScreen
+import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.AppTheme
+import app.linkload.ui.theme.Mono
+import app.linkload.ui.theme.isDark
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.awt.datatransfer.DataFlavor
+import java.nio.file.Files
+import java.nio.file.Path
+
+enum class Screen(val label: String) { HOME("Home"), DOWNLOADS("Downloads"), LIBRARY("Library"), SETTINGS("Settings") }
+
+sealed interface ModalState {
+    data class CardEditor(val post: XPost) : ModalState
+    data class Details(val job: DownloadJob) : ModalState
+    data object Licenses : ModalState
+    data object ConfirmExit : ModalState
+}
+
+/** UI navigation state shared with the window (keyboard shortcuts, close handling). */
+class AppController {
+    var screen by mutableStateOf(Screen.HOME)
+    var modal by mutableStateOf<ModalState?>(null)
+    var inputFocused by mutableStateOf(false)
+    val inputFocus = FocusRequester()
+
+    /** Window-level shortcuts (PLAN §6). Returns true when handled. */
+    fun onKey(e: KeyEvent, container: AppContainer): Boolean {
+        if (e.type != KeyEventType.KeyDown) return false
+        val mod = if (Os.isMac) e.isMetaPressed else e.isCtrlPressed
+        return when {
+            e.key == Key.Escape && modal != null -> {
+                if (modal !is ModalState.ConfirmExit) modal = null; true
+            }
+            mod && e.key == Key.Comma -> { screen = Screen.SETTINGS; true }
+            mod && e.key == Key.L -> { focusInput(); true }
+            mod && e.key == Key.V && !inputFocused && modal == null -> {
+                OsIntegration.readClipboardText()?.let { container.home.paste(it) }
+                screen = Screen.HOME
+                true
+            }
+            else -> false
+        }
+    }
+
+    fun focusInput() {
+        screen = Screen.HOME
+        runCatching { inputFocus.requestFocus() }
+    }
+}
+
+/** Native folder picker; null when cancelled. */
+suspend fun pickFolder(title: String = "Choose a folder"): Path? =
+    runCatching { FileKit.openDirectoryPicker(title = title) }.getOrNull()?.file?.toPath()
+
+@Composable
+fun App(container: AppContainer, controller: AppController, appIcon: Painter, onExit: () -> Unit) {
+    val settings by container.settings.settings.collectAsState()
+    val toolsState by container.tools.state.collectAsState()
+    val jobs by container.downloads.jobs.collectAsState()
+    val history by container.history.entries.collectAsState()
+    val scope = rememberCoroutineScope()
+    val toaster = container.toaster
+
+    // ---- startup: find tools, update the engine at most once a day
+    LaunchedEffect(Unit) {
+        val state = container.tools.check()
+        if (state is ToolsState.Ready) maybeAutoUpdate(container)
+    }
+    LaunchedEffect(settings.useSystemBinaries) { container.tools.check() }
+    LaunchedEffect(settings.maxParallel) { container.downloads.schedule() }
+
+    // ---- download events → toasts
+    LaunchedEffect(Unit) {
+        container.downloads.events.collect { ev ->
+            when (ev) {
+                is DownloadEvent.Completed -> {
+                    val files = ev.job.outputFiles
+                    val where = files.firstOrNull()?.parent?.fileName?.toString() ?: "folder"
+                    toaster.show(
+                        if (files.size == 1) "Saved to $where" else "Saved ${files.size} files to $where",
+                        ToastKind.SUCCESS,
+                        listOf(
+                            ToastAction("Open") { files.firstOrNull()?.let(OsIntegration::open) },
+                            ToastAction("Show in folder") { files.firstOrNull()?.let(OsIntegration::reveal) },
+                        ),
+                    )
+                }
+                is DownloadEvent.Failed -> toaster.show(
+                    ev.job.error?.message ?: "Download failed",
+                    ToastKind.ERROR,
+                    listOf(
+                        ToastAction("Details") { controller.modal = ModalState.Details(ev.job) },
+                        ToastAction("Retry") { container.downloads.retry(ev.job.id) },
+                    ),
+                    durationMs = 9000,
+                )
+            }
+        }
+    }
+
+    // ---- clipboard auto-detect when the window gains focus (never auto-starts)
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) {
+        if (windowFocused) container.home.onClipboard(withContext(Dispatchers.IO) { OsIntegration.readClipboardText() })
+    }
+
+    fun destinationLabel(): String = container.settings.downloadDir().toString().replace(System.getProperty("user.home"), "~")
+
+    fun startDownload(pick: Boolean) {
+        scope.launch {
+            val dest = if (pick || settings.askWhereToSave) pickFolder("Save to…") ?: return@launch else container.settings.downloadDir()
+            val title = container.home.download(dest) ?: return@launch
+            toaster.show("Added to downloads: $title", ToastKind.INFO, listOf(ToastAction("View") { controller.screen = Screen.DOWNLOADS }), durationMs = 3500)
+        }
+    }
+
+    val dark = isDark(settings.theme)
+    AppTheme(dark) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            val ready = toolsState is ToolsState.Ready
+            val dropTarget = remember {
+                object : DragAndDropTarget {
+                    override fun onDrop(event: DragAndDropEvent): Boolean {
+                        val t = event.awtTransferable
+                        val text = runCatching {
+                            when {
+                                t.isDataFlavorSupported(DataFlavor.stringFlavor) -> t.getTransferData(DataFlavor.stringFlavor) as? String
+                                else -> null
+                            }
+                        }.getOrNull() ?: return false
+                        container.home.paste(text)
+                        controller.screen = Screen.HOME
+                        return true
+                    }
+                }
+            }
+            Box(Modifier.fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget)) {
+                when {
+                    toolsState is ToolsState.Checking && !settings.acceptedNotice -> Splash()
+                    !ready && toolsState !is ToolsState.Checking -> SetupScreen(
+                        appIcon = appIcon,
+                        state = toolsState,
+                        noticeAccepted = settings.acceptedNotice,
+                        folder = destinationLabel(),
+                        onAcceptNotice = { v -> container.settings.update { it.copy(acceptedNotice = v) } },
+                        onPickFolder = { scope.launch { pickFolder("Default download folder")?.let { p -> container.settings.update { it.copy(downloadDir = p.toString()) } } } },
+                        onInstall = { container.ioScope.launch { container.tools.installMissing() } },
+                        onUseSystem = { container.settings.update { it.copy(useSystemBinaries = true, acceptedNotice = true) } },
+                    )
+                    !ready -> Splash()
+                    else -> MainLayout(container, controller, appIcon, settings.theme, jobs, history, ::destinationLabel, ::startDownload)
+                }
+
+                ToastHost(toaster, Modifier.align(Alignment.BottomCenter))
+
+                // ---- modals
+                controller.modal?.let { m ->
+                    when (m) {
+                        is ModalState.CardEditor -> Modal(onDismiss = { controller.modal = null }) {
+                            PostCardEditor(
+                                post = m.post,
+                                x = container.x,
+                                destination = container.settings.downloadDir(),
+                                onExported = { path ->
+                                    controller.modal = null
+                                    container.history.add(
+                                        HistoryEntry(
+                                            id = java.util.UUID.randomUUID().toString(),
+                                            title = "@${m.post.authorHandle} · post card",
+                                            platform = Platform.X,
+                                            sourceUrl = m.post.url,
+                                            thumbnail = m.post.avatarUrl,
+                                            files = listOf(path.toString()),
+                                            formatLabel = "Post card PNG",
+                                            sizeBytes = runCatching { Files.size(path) }.getOrDefault(0L),
+                                        ),
+                                    )
+                                    toaster.show("Saved ${path.fileName}", ToastKind.SUCCESS, listOf(
+                                        ToastAction("Open") { OsIntegration.open(path) },
+                                        ToastAction("Show in folder") { OsIntegration.reveal(path) },
+                                    ))
+                                },
+                                onError = { toaster.show(it, ToastKind.ERROR) },
+                                onClose = { controller.modal = null },
+                            )
+                        }
+                        is ModalState.Details -> Modal(onDismiss = { controller.modal = null }) {
+                            DetailsView(m.job, onCopy = { OsIntegration.copyText(it); toaster.show("Copied", ToastKind.INFO, durationMs = 2000) }, onClose = { controller.modal = null })
+                        }
+                        ModalState.Licenses -> Modal(onDismiss = { controller.modal = null }) { LicensesView { controller.modal = null } }
+                        ModalState.ConfirmExit -> androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { controller.modal = null },
+                            title = { Text("Quit LinkLoad?") },
+                            text = { Text("${container.downloads.activeCount} download(s) are still running. Quitting will stop them.") },
+                            confirmButton = { TextButton(onClick = onExit) { Text("Quit", color = MaterialTheme.colorScheme.error) } },
+                            dismissButton = { TextButton(onClick = { controller.modal = null }) { Text("Keep downloading") } },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private suspend fun maybeAutoUpdate(container: AppContainer) {
+    val s = container.settings.current
+    if (!s.autoUpdateEngine || s.useSystemBinaries) return
+    val now = System.currentTimeMillis()
+    if (now - s.lastEngineUpdateCheck < 24 * 3600 * 1000L) return
+    container.settings.update { it.copy(lastEngineUpdateCheck = now) }
+    when (val r = withContext(Dispatchers.IO) { container.tools.updateYtDlp() }) {
+        is UpdateResult.Updated -> container.toaster.show("Updated download engine to ${r.version}", ToastKind.SUCCESS, durationMs = 4000)
+        else -> Unit // failures are silent here; the app keeps working with the current engine
+    }
+}
+
+@Composable
+private fun Splash() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun MainLayout(
+    container: AppContainer,
+    controller: AppController,
+    appIcon: Painter,
+    theme: ThemeMode,
+    jobs: List<DownloadJob>,
+    history: List<HistoryEntry>,
+    destinationLabel: () -> String,
+    startDownload: (Boolean) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val toaster = container.toaster
+    val settings by container.settings.settings.collectAsState()
+    var engine by remember { mutableStateOf<EngineInfo?>(null) }
+    var updating by remember { mutableStateOf(false) }
+
+    suspend fun refreshEngine() {
+        val t = container.tools
+        engine = withContext(Dispatchers.IO) {
+            EngineInfo(t.version(Tool.YT_DLP), t.version(Tool.FFMPEG), t.version(Tool.DENO), (t.state.value as? ToolsState.Ready)?.usingSystem == true)
+        }
+    }
+
+    fun updateEngine() {
+        updating = true
+        scope.launch {
+            when (val r = withContext(Dispatchers.IO) { container.tools.updateYtDlp() }) {
+                is UpdateResult.Updated -> toaster.show("Updated download engine to ${r.version}", ToastKind.SUCCESS)
+                is UpdateResult.UpToDate -> toaster.show("The download engine is up to date (${r.version})", ToastKind.INFO)
+                is UpdateResult.Failed -> toaster.show(r.message, ToastKind.ERROR)
+            }
+            container.settings.update { it.copy(lastEngineUpdateCheck = System.currentTimeMillis()) }
+            refreshEngine()
+            updating = false
+        }
+    }
+
+    fun repairEngine() {
+        toaster.show("Re-downloading the download engine…", ToastKind.INFO)
+        container.ioScope.launch { container.tools.repair() }
+    }
+
+    Row(Modifier.fillMaxSize()) {
+        val active = jobs.count { it.isActive }
+        NavigationRail(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            header = {
+                Image(appIcon, "LinkLoad", Modifier.padding(top = 12.dp, bottom = 16.dp).size(40.dp).clip(RoundedCornerShape(10.dp)))
+            },
+        ) {
+            Screen.entries.forEach { s ->
+                NavigationRailItem(
+                    selected = controller.screen == s,
+                    onClick = { controller.screen = s },
+                    label = { Text(s.label) },
+                    icon = {
+                        val icon = when (s) {
+                            Screen.HOME -> AppIcons.Home
+                            Screen.DOWNLOADS -> AppIcons.Download
+                            Screen.LIBRARY -> AppIcons.Library
+                            Screen.SETTINGS -> AppIcons.Settings
+                        }
+                        if (s == Screen.DOWNLOADS && active > 0) {
+                            BadgedBox(badge = { Badge { Text("$active") } }) { Icon(icon, s.label) }
+                        } else Icon(icon, s.label)
+                    },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            val (nextIcon, nextTheme, tip) = when (theme) {
+                ThemeMode.SYSTEM -> Triple(AppIcons.AutoMode, ThemeMode.LIGHT, "Theme: System (click for Light)")
+                ThemeMode.LIGHT -> Triple(AppIcons.LightMode, ThemeMode.DARK, "Theme: Light (click for Dark)")
+                ThemeMode.DARK -> Triple(AppIcons.DarkMode, ThemeMode.SYSTEM, "Theme: Dark (click for System)")
+            }
+            app.linkload.ui.components.TipIconButton(nextIcon, tip, { container.settings.update { it.copy(theme = nextTheme) } }, modifier = Modifier.padding(bottom = 16.dp))
+        }
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+        AnimatedContent(controller.screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen", modifier = Modifier.fillMaxSize()) { screen ->
+            when (screen) {
+                Screen.HOME -> HomeScreen(
+                    vm = container.home,
+                    destinationLabel = destinationLabel(),
+                    recent = history,
+                    inputFocus = controller.inputFocus,
+                    onInputFocused = { controller.inputFocused = it },
+                    onDownload = startDownload,
+                    onOpenCardEditor = { controller.modal = ModalState.CardEditor(it) },
+                    onPasteFromClipboard = { OsIntegration.readClipboardText()?.let(container.home::paste) },
+                    onOpenUrl = { OsIntegration.openUrl(it) },
+                    onCopyText = { OsIntegration.copyText(it); toaster.show("Text copied", ToastKind.INFO, durationMs = 2000) },
+                    onOpenRecent = { e -> e.files.firstOrNull()?.let { OsIntegration.open(Path.of(it)) } },
+                    onShowAllRecent = { controller.screen = Screen.LIBRARY },
+                )
+                Screen.DOWNLOADS -> DownloadsScreen(
+                    jobs = jobs,
+                    onCancel = container.downloads::cancel,
+                    onStop = container.downloads::stopRecording,
+                    onRetry = container.downloads::retry,
+                    onRemove = container.downloads::remove,
+                    onClearFinished = container.downloads::clearFinished,
+                    onOpen = { j -> j.outputFiles.firstOrNull()?.let(OsIntegration::open) },
+                    onReveal = { j -> j.outputFiles.firstOrNull()?.let(OsIntegration::reveal) ?: OsIntegration.reveal(j.destinationDir) },
+                    onDetails = { controller.modal = ModalState.Details(it) },
+                    onRepairEngine = ::repairEngine,
+                    onUpdateEngine = ::updateEngine,
+                    onPickFolder = { j ->
+                        scope.launch {
+                            val dir = pickFolder("Save to…") ?: return@launch
+                            container.downloads.remove(j.id)
+                            container.downloads.enqueue(j.request, dir)
+                        }
+                    },
+                    onGoHome = { controller.focusInput() },
+                )
+                Screen.LIBRARY -> LibraryScreen(
+                    entries = history,
+                    view = settings.libraryView,
+                    actions = object : LibraryActions {
+                        override fun open(path: Path) { if (!OsIntegration.open(path)) toaster.show("Couldn't open ${path.fileName}", ToastKind.ERROR) }
+                        override fun reveal(path: Path) { OsIntegration.reveal(path) }
+                        override fun copyPaths(paths: List<Path>) {
+                            OsIntegration.copyText(paths.joinToString("\n"))
+                            toaster.show(if (paths.size == 1) "Path copied" else "${paths.size} paths copied", ToastKind.INFO, durationMs = 2000)
+                        }
+                        override fun delete(entries: List<HistoryEntry>, deleteFiles: Boolean) {
+                            scope.launch {
+                                var failed = 0
+                                if (deleteFiles) withContext(Dispatchers.IO) {
+                                    entries.flatMap { it.files }.forEach { f ->
+                                        if (runCatching { Files.deleteIfExists(Path.of(f)) }.isFailure) failed++
+                                    }
+                                }
+                                container.history.remove(entries.map { it.id }.toSet())
+                                toaster.show(
+                                    when {
+                                        failed > 0 -> "Couldn't delete $failed file(s)"
+                                        deleteFiles -> "Deleted"
+                                        else -> "Removed from library"
+                                    },
+                                    if (failed > 0) ToastKind.ERROR else ToastKind.INFO,
+                                )
+                            }
+                        }
+                        override fun redownload(entry: HistoryEntry) {
+                            container.home.paste(entry.sourceUrl)
+                            controller.screen = Screen.HOME
+                        }
+                        override fun setView(view: LibraryView) = container.settings.update { it.copy(libraryView = view) }
+                    },
+                    onGoHome = { controller.focusInput() },
+                )
+                Screen.SETTINGS -> {
+                    LaunchedEffect(Unit) { refreshEngine() }
+                    SettingsScreen(
+                        settings = settings,
+                        defaultFolder = AppDirs.defaultDownloads.toString(),
+                        engine = engine,
+                        updating = updating,
+                        onChange = { container.settings.update(it) },
+                        onPickFolder = { scope.launch { pickFolder("Default download folder")?.let { p -> container.settings.update { it.copy(downloadDir = p.toString()) } } } },
+                        onUpdateEngine = ::updateEngine,
+                        onRepairEngine = ::repairEngine,
+                        onOpenLogs = { OsIntegration.open(AppDirs.logs) },
+                        onShowLicenses = { controller.modal = ModalState.Licenses },
+                    )
+                }
+            }
+        }
+    }
+
+    // focus the paste field on first show
+    LaunchedEffect(Unit) { runCatching { controller.inputFocus.requestFocus() } }
+}
+
+@Composable
+private fun DetailsView(job: DownloadJob, onCopy: (String) -> Unit, onClose: () -> Unit) {
+    val text = buildString {
+        appendLine("Title: ${job.request.title}")
+        appendLine("Source: ${job.request.sourceUrl}")
+        appendLine("Folder: ${job.destinationDir}")
+        appendLine("State: ${job.state}")
+        job.error?.let { appendLine("Error: ${it.message}") }
+        appendLine()
+        append(job.error?.details ?: job.log.joinToString("\n"))
+    }
+    Column(Modifier.widthIn(max = 860.dp).padding(24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Details", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onCopy(text) }) { Text("Copy") }
+            app.linkload.ui.components.TipIconButton(AppIcons.Close, "Close", onClose)
+        }
+        Spacer(Modifier.height(12.dp))
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            SelectionContainer {
+                Text(
+                    text,
+                    fontFamily = Mono,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().height(460.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicensesView(onClose: () -> Unit) {
+    val text = remember {
+        object {}.javaClass.getResourceAsStream("/THIRD_PARTY_NOTICES.md")?.use { it.readBytes().decodeToString() } ?: "See THIRD_PARTY_NOTICES.md"
+    }
+    Column(Modifier.widthIn(max = 760.dp).padding(24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Third-party licenses", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            app.linkload.ui.components.TipIconButton(AppIcons.Close, "Close", onClose)
+        }
+        Spacer(Modifier.height(12.dp))
+        SelectionContainer {
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.height(480.dp).verticalScroll(rememberScrollState()))
+        }
+    }
+}
+

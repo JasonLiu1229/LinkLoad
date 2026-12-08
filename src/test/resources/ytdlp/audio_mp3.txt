@@ -1,0 +1,10 @@
+[youtube] Extracting URL: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+[info] dQw4w9WgXcQ: Downloading 1 format(s): 251
+[download] Destination: /out/Sample Video Title [dQw4w9WgXcQ].webm
+LLPROG|downloading|0|3500000|NA|NA|NA
+LLPROG|downloading|1750000|3500000|NA|900000.0|2
+LLPROG|finished|3500000|3500000|NA|NA|NA
+[ExtractAudio] Destination: /out/Sample Video Title [dQw4w9WgXcQ].mp3
+Deleting original file /out/Sample Video Title [dQw4w9WgXcQ].webm (pass -k to keep)
+[Metadata] Adding metadata to "/out/Sample Video Title [dQw4w9WgXcQ].mp3"
+[EmbedThumbnail] ffmpeg: Adding thumbnail to "/out/Sample Video Title [dQw4w9WgXcQ].mp3"

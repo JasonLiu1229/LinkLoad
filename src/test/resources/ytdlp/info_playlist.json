@@ -1,0 +1,6 @@
+{"_type": "playlist", "id": "PLabc", "title": "Sample Playlist", "uploader": "Sample Channel", "webpage_url": "https://www.youtube.com/playlist?list=PLabc",
+ "entries": [
+  {"_type": "url", "id": "aaaaaaaaaaa", "title": "One", "duration": 100, "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "thumbnails": [{"url": "https://i.ytimg.com/vi/aaaaaaaaaaa/default.jpg", "width": 120, "height": 90}, {"url": "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg", "width": 480, "height": 360}]},
+  {"_type": "url", "id": "bbbbbbbbbbb", "title": "Two", "duration": 200.4, "url": "https://www.youtube.com/watch?v=bbbbbbbbbbb"},
+  {"_type": "url", "id": "ccccccccccc", "title": "Three", "duration": 300, "url": "https://www.youtube.com/watch?v=ccccccccccc"}
+ ]}

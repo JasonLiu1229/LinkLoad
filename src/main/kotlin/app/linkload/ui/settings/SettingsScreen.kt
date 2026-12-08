@@ -1,0 +1,216 @@
+package app.linkload.ui.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.linkload.core.model.AudioFormat
+import app.linkload.core.model.OutputFormat
+import app.linkload.core.storage.Settings
+import app.linkload.core.storage.ThemeMode
+import app.linkload.core.ytdlp.YtDlpCommandBuilder
+import app.linkload.ui.components.ChoiceChips
+import app.linkload.ui.components.DropdownSelector
+import app.linkload.ui.theme.Mono
+
+data class EngineInfo(val ytDlp: String?, val ffmpeg: String?, val deno: String?, val usingSystem: Boolean)
+
+@Composable
+fun SettingsScreen(
+    settings: Settings,
+    defaultFolder: String,
+    engine: EngineInfo?,
+    updating: Boolean,
+    onChange: ((Settings) -> Settings) -> Unit,
+    onPickFolder: () -> Unit,
+    onUpdateEngine: () -> Unit,
+    onRepairEngine: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onShowLicenses: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp)) {
+        Column(Modifier.widthIn(max = 760.dp)) {
+            Text("Settings", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(20.dp))
+
+            Section("Appearance") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label("Theme", Modifier.weight(1f))
+                    ChoiceChips(ThemeMode.entries.toList(), settings.theme, { it.name.lowercase().replaceFirstChar(Char::uppercase) }, { m -> onChange { it.copy(theme = m) } })
+                }
+            }
+
+            Section("Saving") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Label("Default download folder")
+                        Text(settings.downloadDir ?: defaultFolder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(onClick = onPickFolder, shape = RoundedCornerShape(12.dp)) { Text("Change…") }
+                }
+                Divider()
+                SwitchRow("Ask where to save every time", settings.askWhereToSave) { v -> onChange { it.copy(askWhereToSave = v) } }
+                Divider()
+                SwitchRow("Detect links in the clipboard", settings.clipboardDetection, "Shows a suggestion when you switch to LinkLoad. Never starts a download on its own.") { v ->
+                    onChange { it.copy(clipboardDetection = v) }
+                }
+            }
+
+            Section("Defaults") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label("Format", Modifier.weight(1f))
+                    ChoiceChips(listOf(OutputFormat.MP4, OutputFormat.MOV, OutputFormat.AUDIO), settings.defaultFormat, { it.label }, { f -> onChange { it.copy(defaultFormat = f) } })
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label("Max video quality", Modifier.weight(1f))
+                    DropdownSelector(settings.defaultMaxHeight, listOf(null, 2160, 1440, 1080, 720, 480), { h -> h?.let { "${it}p" } ?: "Best available" }, { h -> onChange { it.copy(defaultMaxHeight = h) } })
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label("Audio format", Modifier.weight(1f))
+                    ChoiceChips(AudioFormat.entries.toList(), settings.defaultAudioFormat, { it.label }, { a -> onChange { it.copy(defaultAudioFormat = a) } })
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label("MP3 bitrate", Modifier.weight(1f))
+                    ChoiceChips(listOf(128, 192, 320), settings.mp3Bitrate, { "$it kbps" }, { b -> onChange { it.copy(mp3Bitrate = b) } })
+                }
+                Divider()
+                SwitchRow("Embed cover art", settings.embedThumbnail) { v -> onChange { it.copy(embedThumbnail = v) } }
+                SwitchRow("Embed title, artist and date", settings.embedMetadata) { v -> onChange { it.copy(embedMetadata = v) } }
+                SwitchRow("Maximum compatibility", settings.maxCompatibility, "Re-encode to H.264/AAC so every player can open the file. Slower.") { v ->
+                    onChange { it.copy(maxCompatibility = v) }
+                }
+            }
+
+            Section("Downloads") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label("Parallel downloads", Modifier.weight(1f))
+                    ChoiceChips(listOf(1, 2, 3, 4), settings.maxParallel, { it.toString() }, { n -> onChange { it.copy(maxParallel = n) } })
+                }
+                Divider()
+                var template by remember(settings.filenameTemplate) { mutableStateOf(settings.filenameTemplate) }
+                Label("Filename template (advanced)")
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = template, onValueChange = { template = it }, singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono),
+                        isError = !template.contains("%(ext)s"),
+                        supportingText = { Text("yt-dlp output template. Must contain %(ext)s.") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { onChange { it.copy(filenameTemplate = template) } }, enabled = template.contains("%(ext)s") && template != settings.filenameTemplate) { Text("Save") }
+                    TextButton(onClick = { template = YtDlpCommandBuilder.DEFAULT_TEMPLATE; onChange { it.copy(filenameTemplate = YtDlpCommandBuilder.DEFAULT_TEMPLATE) } }) { Text("Reset") }
+                }
+            }
+
+            Section("Download engine") {
+                if (engine == null) {
+                    Text("Checking…", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    EngineRow("yt-dlp", engine.ytDlp)
+                    EngineRow("ffmpeg", engine.ffmpeg)
+                    EngineRow("Deno", engine.deno)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onUpdateEngine, enabled = !updating, shape = RoundedCornerShape(12.dp)) {
+                        if (updating) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                        Text("Update now")
+                    }
+                    OutlinedButton(onClick = onRepairEngine, shape = RoundedCornerShape(12.dp)) { Text("Repair") }
+                }
+                Divider()
+                SwitchRow("Check for engine updates on launch", settings.autoUpdateEngine, "Sites change often; yt-dlp is updated at most once a day.") { v ->
+                    onChange { it.copy(autoUpdateEngine = v) }
+                }
+                SwitchRow("Use system binaries", settings.useSystemBinaries, "Use yt-dlp, ffmpeg and deno from your PATH instead of LinkLoad's own copies.") { v ->
+                    onChange { it.copy(useSystemBinaries = v) }
+                }
+            }
+
+            Section("About") {
+                Text("LinkLoad 1.0.0", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Only download content you own or have permission to download. Respect each platform's Terms of Service and copyright.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    TextButton(onClick = onOpenLogs) { Text("Open logs folder") }
+                    TextButton(onClick = onShowLicenses) { Text("Third-party licenses") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp, top = 8.dp))
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) { content() }
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+private fun Label(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyLarge, modifier = modifier)
+
+@Composable
+private fun Divider() = HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked, onChange)
+    }
+}
+
+@Composable
+private fun EngineRow(name: String, version: String?) {
+    Row(Modifier.padding(vertical = 3.dp)) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
+        Text(version ?: "not found", style = MaterialTheme.typography.bodyMedium, fontFamily = Mono,
+            color = if (version == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

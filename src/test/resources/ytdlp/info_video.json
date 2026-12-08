@@ -1,0 +1,12 @@
+{"id": "dQw4w9WgXcQ", "title": "Sample Video Title", "uploader": "Sample Channel", "duration": 213, "view_count": 1500000000, "like_count": 18000000,
+ "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", "is_live": false, "live_status": "not_live", "webpage_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+ "formats": [
+  {"format_id": "sb0", "ext": "mhtml", "height": 90, "vcodec": "none", "acodec": "none"},
+  {"format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2"},
+  {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1.42001E", "acodec": "mp4a.40.2"},
+  {"format_id": "136", "ext": "mp4", "height": 720, "vcodec": "avc1.4d401f", "acodec": "none"},
+  {"format_id": "137", "ext": "mp4", "height": 1080, "vcodec": "avc1.640028", "acodec": "none"},
+  {"format_id": "248", "ext": "webm", "height": 1080, "vcodec": "vp9", "acodec": "none"},
+  {"format_id": "313", "ext": "webm", "height": 2160, "vcodec": "vp9", "acodec": "none"},
+  {"format_id": "x", "ext": "mp4", "height": null, "vcodec": "avc1", "acodec": "none"}
+ ]}

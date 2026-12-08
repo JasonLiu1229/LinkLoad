@@ -1,0 +1,5 @@
+{"code": 200, "message": "OK", "tweet": {"id": "1548602399862013953", "url": "https://twitter.com/dangeredwolf/status/1548602399862013953",
+ "text": "a video", "created_at": "Sun Jul 17 09:35:58 +0000 2022", "likes": 100, "retweets": 10, "replies": 1, "views": null,
+ "author": {"name": "dangered wolf", "screen_name": "dangeredwolf", "avatar_url": "https://pbs.twimg.com/profile_images/2/x_200x200.png"},
+ "media": {"videos": [{"type": "video", "url": "https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/a.mp4", "thumbnail_url": "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg", "width": 1280, "height": 720, "duration": 12.3}]}
+}}

@@ -1,0 +1,7 @@
+[youtube] Extracting URL: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+[info] dQw4w9WgXcQ: Downloading 1 format(s): 137+140
+[info] dQw4w9WgXcQ: Downloading 1 time ranges: 60.0-80.0
+[download] Destination: /out/Sample Video Title [dQw4w9WgXcQ] (clip 1m00s-1m20s).mp4
+frame=  300 fps=120 q=-1.0 size=    2048KiB time=00:00:10.00 bitrate=1677.7kbits/s speed=4.00x
+frame=  600 fps=120 q=-1.0 size=    4096KiB time=00:00:20.00 bitrate=1677.7kbits/s speed=4.00x
+[Metadata] Adding metadata to "/out/Sample Video Title [dQw4w9WgXcQ] (clip 1m00s-1m20s).mp4"

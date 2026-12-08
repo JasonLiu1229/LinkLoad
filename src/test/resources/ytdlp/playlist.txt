@@ -1,0 +1,13 @@
+[youtube:tab] Extracting URL: https://www.youtube.com/playlist?list=PLabc
+[download] Downloading playlist: Sample Playlist
+[youtube:tab] Playlist Sample Playlist: Downloading 3 items of 3
+[download] Downloading item 1 of 3
+[download] Destination: /out/Sample Playlist/001 - One [aaaaaaaaaaa].f22.mp4
+LLPROG|finished|100|100|NA|NA|NA
+[download] Downloading item 2 of 3
+[download] Destination: /out/Sample Playlist/002 - Two [bbbbbbbbbbb].mp4
+LLPROG|finished|100|100|NA|NA|NA
+[download] Downloading item 3 of 3
+[download] Destination: /out/Sample Playlist/003 - Three [ccccccccccc].mp4
+LLPROG|finished|100|100|NA|NA|NA
+[download] Finished downloading playlist: Sample Playlist

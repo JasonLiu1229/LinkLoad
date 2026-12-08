@@ -1,0 +1,18 @@
+[youtube] Extracting URL: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+[youtube] dQw4w9WgXcQ: Downloading webpage
+[youtube] dQw4w9WgXcQ: Downloading player 1234abcd
+[info] dQw4w9WgXcQ: Downloading 1 format(s): 137+140
+[download] Destination: /out/Sample Video Title [dQw4w9WgXcQ].f137.mp4
+LLPROG|downloading|1024|80000000|NA|2000000.0|40
+LLPROG|downloading|40000000|80000000|NA|5000000.0|8
+LLPROG|finished|80000000|80000000|NA|NA|NA
+[download] 100% of   76.29MiB in 00:00:16 at 4.75MiB/s
+[download] Destination: /out/Sample Video Title [dQw4w9WgXcQ].f140.m4a
+LLPROG|downloading|1024|3400000|NA|1000000.0|3
+LLPROG|finished|3400000|3400000|NA|NA|NA
+[download] 100% of    3.24MiB in 00:00:01 at 2.90MiB/s
+[Merger] Merging formats into "/out/Sample Video Title [dQw4w9WgXcQ].mp4"
+Deleting original file /out/Sample Video Title [dQw4w9WgXcQ].f137.mp4 (pass -k to keep)
+Deleting original file /out/Sample Video Title [dQw4w9WgXcQ].f140.m4a (pass -k to keep)
+[Metadata] Adding metadata to "/out/Sample Video Title [dQw4w9WgXcQ].mp4"
+[EmbedThumbnail] ffmpeg: Adding thumbnail to "/out/Sample Video Title [dQw4w9WgXcQ].mp4"

@@ -1,0 +1,4 @@
+{"tweetID": "1700000000000000000", "tweetURL": "https://twitter.com/someone/status/1700000000000000000", "text": "vx text", "user_name": "Some One", "user_screen_name": "someone",
+ "user_profile_image_url": "https://pbs.twimg.com/profile_images/3/y_normal.jpg", "likes": 3, "retweets": 2, "replies": 1, "date_epoch": 1700000000,
+ "media_extended": [{"type": "image", "url": "https://pbs.twimg.com/media/B1.jpg", "size": {"width": 100, "height": 100}},
+                    {"type": "video", "url": "https://video.twimg.com/b.mp4", "thumbnail_url": "https://pbs.twimg.com/b.jpg", "size": {"width": 640, "height": 360}}]}
