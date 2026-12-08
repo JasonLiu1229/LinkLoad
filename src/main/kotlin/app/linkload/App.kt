@@ -137,9 +137,13 @@ class AppController {
     }
 }
 
-/** Native folder picker; null when cancelled. */
+/**
+ * Native folder picker; null when cancelled.
+ * [title] is kept for call-site readability; FileKit 0.17's directory picker doesn't take a title.
+ */
+@Suppress("UNUSED_PARAMETER")
 suspend fun pickFolder(title: String = "Choose a folder"): Path? =
-    runCatching { FileKit.openDirectoryPicker(title = title) }.getOrNull()?.file?.toPath()
+    runCatching { FileKit.openDirectoryPicker() }.getOrNull()?.file?.toPath()
 
 @Composable
 fun App(container: AppContainer, controller: AppController, appIcon: Painter, onExit: () -> Unit) {
