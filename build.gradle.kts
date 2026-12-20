@@ -10,7 +10,7 @@ plugins {
 group = "app.linkload"
 
 // Release builds pass -PappVersion=1.2.3 (the GitHub workflow takes it from the tag). MSI needs MAJOR.MINOR.BUILD.
-val appVersion: String = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "1.1.0"
+val appVersion: String = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "1.1.1"
 version = appVersion
 
 kotlin {
