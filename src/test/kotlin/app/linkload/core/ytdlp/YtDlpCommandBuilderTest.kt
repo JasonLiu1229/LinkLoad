@@ -101,6 +101,15 @@ class YtDlpCommandBuilderTest {
         assertTrue(a.valueOf("-o")!!.endsWith(".%(ext)s"))
     }
 
+    @Test fun clipDropsFullLengthTracks() {
+        val a = args(video, MediaOptions(clip = ClipRange(91.0, 143.0), subtitles = true, embedMetadata = true))
+        assertTrue("--no-embed-chapters" in a)
+        assertTrue(a.indexOf("--no-embed-chapters") > a.indexOf("--embed-metadata"))
+        assertFalse("--embed-subs" in a)
+        val full = args(video, MediaOptions(embedMetadata = true))
+        assertFalse("--no-embed-chapters" in full)
+    }
+
     @Test fun clipWithoutPreciseCuts() =
         assertFalse("--force-keyframes-at-cuts" in args(video, MediaOptions(clip = ClipRange(1.0, 2.0), preciseCuts = false)))
 

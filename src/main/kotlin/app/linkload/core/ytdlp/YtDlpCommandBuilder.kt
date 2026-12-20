@@ -112,7 +112,9 @@ object YtDlpCommandBuilder {
             }
             if (o.embedThumbnail && canEmbedThumb && !o.liveRecording) add("--embed-thumbnail")
             if (o.embedMetadata && o.format != OutputFormat.GIF) add("--embed-metadata")
-            if (o.subtitles && o.format == OutputFormat.MP4 && !o.liveRecording) {
+            // Subtitles aren't trimmed with --download-sections: a full-length subtitle track would make a clip
+            // look as long as the whole video, so clips skip them.
+            if (o.subtitles && o.format == OutputFormat.MP4 && !o.liveRecording && clip == null) {
                 addAll(listOf("--write-subs", "--sub-langs", "en.*,en", "--embed-subs", "--convert-subs", "srt"))
             }
 
@@ -125,6 +127,9 @@ object YtDlpCommandBuilder {
             if (clip != null) {
                 addAll(listOf("--download-sections", "*${Format.sectionSeconds(clip.start)}-${Format.sectionSeconds(clip.end)}"))
                 if (o.preciseCuts) add("--force-keyframes-at-cuts")
+                // --embed-metadata also embeds the video's chapters, which aren't trimmed: the chapter track would
+                // run to the end of the full video, so players showed e.g. a 3:49 "clip" that goes black after 0:52.
+                add("--no-embed-chapters")
             }
 
             // ---- live
