@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
@@ -50,8 +52,8 @@ object ProcessRunner {
 
         val readers = launch(Dispatchers.IO) {
             coroutineScope {
-                launch { process.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { seq -> seq.forEach { trySend(ProcessEvent.Line(it, false)) } } }
-                launch { process.errorStream.bufferedReader(StandardCharsets.UTF_8).useLines { seq -> seq.forEach { trySend(ProcessEvent.Line(it, true)) } } }
+                launch { readLines(process.inputStream) { trySend(ProcessEvent.Line(it, false)) } }
+                launch { readLines(process.errorStream) { trySend(ProcessEvent.Line(it, true)) } }
             }
             val code = process.waitFor()
             send(ProcessEvent.Exited(code))
@@ -63,6 +65,18 @@ object ProcessRunner {
             if (process.isAlive) destroyTree(process)
         }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * Killing a process (cancel) can close its pipes in the middle of a read. That must not surface as an error:
+     * it would replace the cancellation, and the job would show up as failed instead of cancelled.
+     */
+    private fun readLines(stream: InputStream, onLine: (String) -> Unit) {
+        try {
+            stream.bufferedReader(StandardCharsets.UTF_8).useLines { seq -> seq.forEach(onLine) }
+        } catch (e: IOException) {
+            log.debug("output closed: {}", e.message)
+        }
+    }
 
     /** Runs to completion and captures output. */
     suspend fun run(args: List<String>, timeoutMs: Long = 120_000, workDir: File? = null): ProcessResult = withContext(Dispatchers.IO) {

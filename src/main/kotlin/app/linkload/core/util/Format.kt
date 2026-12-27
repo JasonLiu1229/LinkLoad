@@ -79,6 +79,12 @@ object Format {
         return if (v >= 100) "%.0f %s".format(Locale.US, v, units[i]) else "%.1f %s".format(Locale.US, v, units[i])
     }
 
+    /** "24.0 MB → 9.6 MB (60% smaller)". */
+    fun savings(before: Long, after: Long): String {
+        val percent = if (before > 0) ((before - after) * 100.0 / before).roundToLong() else 0
+        return "${bytes(before)} → ${bytes(after)} ($percent% smaller)"
+    }
+
     fun speed(bytesPerSecond: Double?): String? =
         bytesPerSecond?.takeIf { it > 0 }?.let { bytes(it.toLong()) + "/s" }
 
@@ -131,6 +137,9 @@ object FileNames {
         if (s.substringBefore('.').uppercase() in RESERVED) s = "_$s"
         return s
     }
+
+    /** "My video [dQw4w9WgXcQ]" → "My video": removes the ID LinkLoad's default template adds. */
+    fun withoutId(base: String): String = base.replace(Regex("\\s*\\[[A-Za-z0-9_-]{6,}](?!.*\\[)"), "").trim().ifEmpty { "video" }
 
     /** Returns `base.ext`, or `base (2).ext`, `base (3).ext`… whichever doesn't exist yet. */
     fun unique(dir: java.nio.file.Path, base: String, ext: String): java.nio.file.Path {

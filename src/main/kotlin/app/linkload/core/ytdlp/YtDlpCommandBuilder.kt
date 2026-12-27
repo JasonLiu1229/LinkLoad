@@ -110,8 +110,10 @@ object YtDlpCommandBuilder {
                 OutputFormat.AUDIO -> o.audioFormat != AudioFormat.WAV
                 else -> false
             }
-            if (o.embedThumbnail && canEmbedThumb && !o.liveRecording) add("--embed-thumbnail")
-            if (o.embedMetadata && o.format != OutputFormat.GIF) add("--embed-metadata")
+            // Incognito would strip both again (the metadata includes the source link).
+            val incognito = o.processing.incognito
+            if (o.embedThumbnail && canEmbedThumb && !o.liveRecording && !incognito) add("--embed-thumbnail")
+            if (o.embedMetadata && o.format != OutputFormat.GIF && !incognito) add("--embed-metadata")
             // Subtitles aren't trimmed with --download-sections: a full-length subtitle track would make a clip
             // look as long as the whole video, so clips skip them.
             if (o.subtitles && o.format == OutputFormat.MP4 && !o.liveRecording && clip == null) {
@@ -163,6 +165,20 @@ object YtDlpCommandBuilder {
 
     private fun buildTemplate(input: Input, wholePlaylist: Boolean, clip: app.linkload.core.model.ClipRange?): String {
         val base = input.filenameTemplate.ifBlank { DEFAULT_TEMPLATE }
+        val template = fullTemplate(input, base, wholePlaylist, clip)
+        return if (input.options.processing.incognito) withoutIds(template) else template
+    }
+
+    private val ID_FIELD = Regex("""\s*[\[(]?%\((?:id|display_id|webpage_url|original_url|webpage_url_basename)\)[-+#0-9.]*[a-zA-Z][])]?""")
+
+    /** Drops the video ID and link fields from a filename template: with them, the name alone leads back to the post. */
+    internal fun withoutIds(template: String): String {
+        val cleaned = template.replace(ID_FIELD, "")
+        val name = cleaned.substringAfterLast('/')
+        return if (name.startsWith(".%(ext)s")) cleaned.removeSuffix(name) + "video$name" else cleaned
+    }
+
+    private fun fullTemplate(input: Input, base: String, wholePlaylist: Boolean, clip: app.linkload.core.model.ClipRange?): String {
         return when {
             wholePlaylist -> {
                 val folder = input.playlistTitle?.let { FileNames.sanitize(it, 100).replace("%", "%%") }

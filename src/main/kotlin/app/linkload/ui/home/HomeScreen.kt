@@ -87,6 +87,7 @@ import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.ClipEditor
 import app.linkload.ui.components.NetImage
 import app.linkload.ui.components.PlatformBadge
+import app.linkload.ui.components.ProcessingOptions
 import app.linkload.ui.components.SectionLabel
 import app.linkload.ui.components.SkeletonBox
 import app.linkload.ui.components.TimelineFrames
@@ -472,6 +473,7 @@ private fun MediaOptionsPanel(
             AppIcons.Record,
             "This stream is live. LinkLoad records from now until you press Stop in Downloads, then saves an MP4.",
         )
+        ProcessingOptions(o.processing, vm::setProcessing, canShrink = false)
         return
     }
 
@@ -532,6 +534,8 @@ private fun MediaOptionsPanel(
         )
     }
 
+    ProcessingOptions(o.processing, vm::setProcessing, canShrink = o.format != OutputFormat.AUDIO)
+
     // extras
     Column {
         TextButton(onClick = vm::toggleMore) {
@@ -540,10 +544,10 @@ private fun MediaOptionsPanel(
         }
         AnimatedVisibility(s.showMore, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 8.dp)) {
-                ToggleRow("Embed thumbnail as cover art", o.embedThumbnail, enabled = o.format == OutputFormat.MP4 || (o.format == OutputFormat.AUDIO && o.audioFormat != AudioFormat.WAV)) { v ->
+                ToggleRow("Embed thumbnail as cover art", o.embedThumbnail, enabled = !o.processing.incognito && (o.format == OutputFormat.MP4 || (o.format == OutputFormat.AUDIO && o.audioFormat != AudioFormat.WAV))) { v ->
                     vm.updateOptions { it.copy(embedThumbnail = v) }
                 }
-                ToggleRow("Embed title, artist and date", o.embedMetadata) { v -> vm.updateOptions { it.copy(embedMetadata = v) } }
+                ToggleRow("Embed title, artist and date", o.embedMetadata, enabled = !o.processing.incognito) { v -> vm.updateOptions { it.copy(embedMetadata = v) } }
                 if (p.link.platform == Platform.YOUTUBE && s.options.clip == null) {
                     ToggleRow("Cut out sponsors, self-promo and \"subscribe\" reminders (SponsorBlock)", o.removeSponsors) { v ->
                         vm.updateOptions { it.copy(removeSponsors = v) }
@@ -661,6 +665,8 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
                 Spacer(Modifier.height(12.dp))
                 AudioChoices(s.options.audioFormat, s.options.mp3Bitrate, vm)
             }
+            Spacer(Modifier.height(12.dp))
+            ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = s.options.format != OutputFormat.AUDIO && s.options.format != OutputFormat.GIF)
         }
         XMode.IMAGES -> Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -683,6 +689,8 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = false)
         }
         XMode.CARD -> Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -879,5 +887,7 @@ private fun GalleryOptionsPanel(s: HomeState, p: Preview.Gallery, vm: HomeViewMo
                 }
             }
         }
+        Spacer(Modifier.height(16.dp))
+        ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = p.info.videos.any { it.index in s.selectedItems })
     }
 }

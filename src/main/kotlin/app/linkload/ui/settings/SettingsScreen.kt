@@ -40,6 +40,7 @@ import app.linkload.core.storage.ThemeMode
 import app.linkload.core.ytdlp.YtDlpCommandBuilder
 import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.DropdownSelector
+import app.linkload.ui.components.ProcessingOptions
 import app.linkload.ui.theme.Mono
 
 data class EngineInfo(val ytDlp: String?, val ffmpeg: String?, val deno: String?, val usingSystem: Boolean, val galleryDl: String? = null)
@@ -118,6 +119,12 @@ fun SettingsScreen(
                 SwitchRow("Maximum compatibility", settings.maxCompatibility, "Re-encode to H.264/AAC so every player can open the file. Slower.") { v ->
                     onChange { it.copy(maxCompatibility = v) }
                 }
+            }
+
+            Section("File size and Incognito") {
+                Text("Used for every new download. You can change it per download on the Home screen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                ProcessingOptions(settings.processing, { p -> onChange { it.copy(processing = p) } })
             }
 
             Section("Downloads") {

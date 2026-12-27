@@ -12,6 +12,8 @@ import app.linkload.core.model.MediaInfo
 import app.linkload.core.model.MediaOptions
 import app.linkload.core.model.OutputFormat
 import app.linkload.core.model.Platform
+import app.linkload.core.model.Processing
+import app.linkload.core.model.ShrinkLevel
 import app.linkload.core.model.UserError
 import app.linkload.core.model.XPost
 import app.linkload.core.model.XPostKind
@@ -118,6 +120,7 @@ class HomeViewModel(
             embedMetadata = s.embedMetadata,
             maxCompatibility = s.maxCompatibility,
             removeSponsors = s.removeSponsors,
+            processing = s.processing,
         )
     }
 
@@ -269,6 +272,7 @@ class HomeViewModel(
     fun setClip(c: ClipRange?) = updateOptions { it.copy(clip = c) }
     fun setPreciseCuts(v: Boolean) = updateOptions { it.copy(preciseCuts = v) }
     fun setWholePlaylist(v: Boolean) = updateOptions { it.copy(playlist = v) }
+    fun setProcessing(p: Processing) = updateOptions { it.copy(processing = p) }
     fun setXMode(m: XMode) = _state.update { it.copy(xMode = m) }
     fun toggleMore() = _state.update { it.copy(showMore = !it.showMore) }
 
@@ -332,10 +336,13 @@ class HomeViewModel(
                     thumbnail = p.info.items.firstOrNull { it.index in s.selectedItems }?.let { it.thumbnail ?: it.url.takeIf { _ -> it.type == GalleryItemType.PHOTO } },
                     indices = chosen.takeIf { it.size != all.size },
                     itemCount = all.size,
+                    processing = s.options.processing.let { o ->
+                        if (p.info.videos.any { it.index in s.selectedItems }) o else o.copy(shrink = ShrinkLevel.OFF)
+                    },
                 )
             }
             is Preview.Post -> when (s.xMode) {
-                XMode.IMAGES -> DownloadRequest.XImages(p.post, s.selectedPhotos.sorted().map { p.post.photos[it] })
+                XMode.IMAGES -> DownloadRequest.XImages(p.post, s.selectedPhotos.sorted().map { p.post.photos[it] }, s.options.processing.copy(shrink = ShrinkLevel.OFF))
                 XMode.VIDEO -> DownloadRequest.YtDlp(
                     link = p.link,
                     title = "@${p.post.authorHandle} · " + p.post.text.lineSequence().firstOrNull().orEmpty().take(80).ifBlank { "video" },

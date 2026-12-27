@@ -443,6 +443,14 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - Version bumped to **1.1.0** (default `appVersion` in build.gradle.kts).
 - **SponsorBlock**: `--sponsorblock-remove sponsor,selfpromo,interaction` for full YouTube videos (not clips, lives or GIFs).
 
+### 2026-12-27 — Shrinking + Incognito
+- `Processing` (shrink level, target MB, H.265, incognito) hangs off every `DownloadRequest`; defaults live in `Settings.processing`.
+- **Work folder**: when either is on, a job downloads into a hidden `.linkload-<id>` folder in the destination and only finished files are moved out. This avoids name clashes (Incognito names have no ID), re-shrinking an existing file, and leaving uncleaned files after a cancel.
+- **Shrink** re-encodes (metadata is only a few KB, so there is no other way to save much): x264/x265 CRF, or two-pass for a target size. One encode at a time. HDR sources always use 10-bit HEVC. Live recordings aren't shrunk automatically.
+- **Incognito** is a stream copy without tags, chapters, cover art, data tracks and H.264 SEI, checked with ffprobe afterwards. Images are filtered block by block with keep-lists. If cleaning fails the file is kept, but the job shows a warning and isn't labelled Incognito.
+- `DownloadRequest.LocalFiles` runs the same steps on library files and saves a copy.
+- **Fixed**: cancelling could show up as "failed" (about 4% of the time) because a closed pipe's IOException replaced the cancellation in `ProcessRunner.stream`.
+
 **To do next**
 1. `./gradlew run` on Windows/macOS/Linux and fix compile errors from Compose/FileKit API drift, if any.
 2. Work through the manual checklist in §9, especially clipping on a long YouTube video and a Twitch VOD.

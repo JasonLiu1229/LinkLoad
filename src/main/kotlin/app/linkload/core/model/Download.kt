@@ -44,6 +44,8 @@ data class MediaOptions(
     val preciseCuts: Boolean = true,
     /** YouTube: remove sponsor segments via SponsorBlock. */
     val removeSponsors: Boolean = false,
+    /** Shrinking and Incognito, applied after the download. */
+    val processing: Processing = Processing(),
 )
 
 data class ClipRange(val start: Double, val end: Double) {
@@ -60,6 +62,7 @@ sealed interface DownloadRequest {
     val thumbnail: String?
     val sourceUrl: String
     val platform: Platform
+    val processing: Processing
 
     data class YtDlp(
         val link: DetectedLink,
@@ -71,6 +74,14 @@ sealed interface DownloadRequest {
     ) : DownloadRequest {
         override val sourceUrl: String get() = link.canonicalUrl
         override val platform: Platform get() = link.platform
+        /** Sound and GIFs have nothing to shrink; a recording can be hours long, so it's shrunk from the Library instead. */
+        override val processing: Processing
+            get() = options.processing.copy(
+                shrink = if (options.format == OutputFormat.AUDIO || options.format == OutputFormat.GIF || options.liveRecording) ShrinkLevel.OFF
+                else options.processing.shrink,
+                // "Maximum compatibility" promises H.264
+                hevc = options.processing.hevc && !options.maxCompatibility,
+            )
     }
 
     /** Photos/videos of a post fetched with gallery-dl (Instagram photos & carousels, TikTok slides). */
@@ -83,6 +94,7 @@ sealed interface DownloadRequest {
         /** 1-based items to fetch, or null for all. */
         val indices: List<Int>?,
         val itemCount: Int,
+        override val processing: Processing = Processing(),
     ) : DownloadRequest {
         override val sourceUrl: String get() = url
         override val platform: Platform get() = link.platform
@@ -92,12 +104,23 @@ sealed interface DownloadRequest {
         val post: XPost,
         /** Photos to download (subset of post.photos). */
         val photos: List<XMedia>,
+        override val processing: Processing = Processing(),
     ) : DownloadRequest {
         override val title: String get() = "@${post.authorHandle} · ${photos.size} image${if (photos.size == 1) "" else "s"}"
         override val thumbnail: String? get() = photos.firstOrNull()?.url
         override val sourceUrl: String get() = post.url
         override val platform: Platform get() = Platform.X
     }
+
+    /** Shrink or clean files that are already in the library. The originals stay; results are saved next to them. */
+    data class LocalFiles(
+        val files: List<Path>,
+        override val title: String,
+        override val thumbnail: String?,
+        override val sourceUrl: String,
+        override val platform: Platform,
+        override val processing: Processing,
+    ) : DownloadRequest
 }
 
 enum class JobState { QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED }
@@ -115,6 +138,9 @@ enum class Stage(val label: String) {
     CONVERTING("Converting…"),
     EXTRACTING_AUDIO("Extracting audio…"),
     EMBEDDING("Adding cover art and info…"),
+    WAITING_TO_SHRINK("Waiting for another video to finish shrinking…"),
+    SHRINKING("Making it smaller…"),
+    CLEANING("Removing tracking info…"),
     FINALIZING("Finishing up…"),
     DONE("Done"),
 }
@@ -158,6 +184,10 @@ data class DownloadJob(
     val subLabel: String? = null,
     val outputFiles: List<Path> = emptyList(),
     val error: UserError? = null,
+    /** Outcome of shrinking, e.g. "24.0 MB → 9.6 MB (60% smaller)". */
+    val note: String? = null,
+    /** The file was saved, but a step the user asked for didn't work. */
+    val warning: String? = null,
     val log: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
 ) {

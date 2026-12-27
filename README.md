@@ -13,6 +13,9 @@ Paste a link, see a preview, pick a format, and LinkLoad downloads and converts 
 - **SponsorBlock**: YouTube sponsor, self-promo and "subscribe" segments are cut out automatically (toggle in Settings or per download)
 - **Self-updater**: checks GitHub Releases at startup; on Windows it downloads and runs the new installer
 - **Clipping** for YouTube, Twitch, Instagram and TikTok videos: drag two handles on a timeline (or drag the whole selection), type exact times, or nudge by ±1 s. Only the chosen part is downloaded.
+- **Make files smaller**: Balanced (same resolution), Smallest (up to 720p/30 fps) or Fit a size (e.g. under 10 MB), optionally with H.265. A result that isn't clearly smaller is thrown away and the original kept.
+- **Incognito**: removes metadata, source links, dates, location, cover art and the ID in the file name, without re-encoding, then reads the file back to check. Works on videos, audio and photos (JPEG, PNG, WebP, GIF). It can't remove visible watermarks or anything hidden in the picture itself.
+- Both can be set per download, as a default in Settings, or used on files already in the Library (saves a copy)
 - Live progress, cancel and retry, parallel downloads, a library of everything you saved, light/dark/system themes
 
 ## Run it
@@ -81,6 +84,7 @@ src/main/kotlin/app/linkload/
   core/tools       ToolManager: install/update yt-dlp, ffmpeg, deno
   core/process     ProcessRunner (args as a list, never a shell string)
   core/queue       DownloadManager (queue, parallelism, cancel, retry, live stop)
+  core/media       shrinking and Incognito (ffmpeg arguments, probe, image cleaner, processor)
   core/storage     settings + history (JSON files in the app data folder)
   ui/              theme, components (incl. ClipEditor), home, downloads, library, settings, setup, card
 ```

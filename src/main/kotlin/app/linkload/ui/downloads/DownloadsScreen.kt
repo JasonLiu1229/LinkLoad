@@ -134,8 +134,12 @@ private fun JobRow(
                 Spacer(Modifier.height(8.dp))
                 when (job.state) {
                     JobState.QUEUED, JobState.RUNNING -> RunningInfo(job)
-                    JobState.COMPLETED -> StatusLine(AppIcons.CheckCircle, Color(0xFF2E9E6A),
-                        if (job.outputFiles.size == 1) "Saved · ${job.outputFiles.first().fileName}" else "Saved ${job.outputFiles.size} files")
+                    JobState.COMPLETED -> {
+                        StatusLine(AppIcons.CheckCircle, Color(0xFF2E9E6A),
+                            if (job.outputFiles.size == 1) "Saved · ${job.outputFiles.first().fileName}" else "Saved ${job.outputFiles.size} files")
+                        job.note?.let { StatusLine(AppIcons.Compress, MaterialTheme.colorScheme.onSurfaceVariant, it) }
+                        job.warning?.let { StatusLine(AppIcons.Warning, MaterialTheme.colorScheme.error, it) }
+                    }
                     JobState.FAILED -> StatusLine(AppIcons.Error, MaterialTheme.colorScheme.error, job.error?.message ?: "Failed")
                     JobState.CANCELLED -> StatusLine(AppIcons.Close, MaterialTheme.colorScheme.onSurfaceVariant, "Cancelled")
                 }

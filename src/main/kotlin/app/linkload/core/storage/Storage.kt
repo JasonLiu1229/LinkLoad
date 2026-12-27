@@ -3,6 +3,7 @@ package app.linkload.core.storage
 import app.linkload.core.model.AudioFormat
 import app.linkload.core.model.OutputFormat
 import app.linkload.core.model.Platform
+import app.linkload.core.model.Processing
 import app.linkload.core.platform.AppDirs
 import app.linkload.core.ytdlp.YtDlpCommandBuilder
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,8 @@ data class Settings(
     val maxParallelPhotos: Int = 6,
     /** YouTube: cut sponsor, self-promo and "subscribe" segments using SponsorBlock. */
     val removeSponsors: Boolean = true,
+    /** Default for new downloads: shrinking and Incognito. */
+    val processing: Processing = Processing(),
     /** Google Drive: OAuth "Desktop app" client from the user's Google Cloud project. */
     val driveClientId: String = "",
     val driveClientSecret: String = "",

@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.linkload.core.media.MediaTypes
 import app.linkload.core.model.Platform
 import app.linkload.core.storage.HistoryEntry
 import app.linkload.core.storage.LibraryView
@@ -68,6 +69,7 @@ interface LibraryActions {
     fun delete(entries: List<HistoryEntry>, deleteFiles: Boolean)
     fun redownload(entry: HistoryEntry)
     fun setView(view: LibraryView)
+    fun shrinkOrClean(entry: HistoryEntry)
     /** Null when Google Drive isn't connected (the menu item is hidden). */
     val uploadToDrive: ((HistoryEntry) -> Unit)?
 }
@@ -293,6 +295,8 @@ private fun ItemMenu(e: HistoryEntry, isMissing: Boolean, actions: LibraryAction
             MenuItem("Show in folder", AppIcons.Folder, first != null) { close(); first?.let(actions::reveal) }
             MenuItem("Copy path", AppIcons.Copy, first != null) { close(); actions.copyPaths(e.files.map { Path.of(it) }) }
             MenuItem("Download again", AppIcons.Refresh) { close(); actions.redownload(e) }
+            val hasVideo = e.files.any { MediaTypes.isVideo(Path.of(it)) }
+            MenuItem(if (hasVideo) "Shrink or clean…" else "Remove tracking info…", if (hasVideo) AppIcons.Compress else AppIcons.Incognito, !isMissing) { close(); actions.shrinkOrClean(e) }
             actions.uploadToDrive?.let { upload ->
                 MenuItem("Upload to Google Drive", AppIcons.Cloud, !isMissing) { close(); upload(e) }
             }

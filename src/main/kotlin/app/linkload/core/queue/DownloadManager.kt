@@ -7,9 +7,13 @@ import app.linkload.core.model.JobState
 import app.linkload.core.model.MediaOptions
 import app.linkload.core.model.OutputFormat
 import app.linkload.core.model.Platform
+import app.linkload.core.model.Processing
+import app.linkload.core.model.ShrinkLevel
 import app.linkload.core.drive.GoogleDrive
 import app.linkload.core.gallery.GalleryDlCommands
 import app.linkload.core.gallery.GalleryOutputParser
+import app.linkload.core.media.MediaProcessor
+import app.linkload.core.media.MediaTypes
 import app.linkload.core.model.Stage
 import app.linkload.core.model.UserError
 import app.linkload.core.platform.AppDirs
@@ -86,6 +90,7 @@ class DownloadManager(
     private val processes = ConcurrentHashMap<String, Process>()
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
     private val lock = Any()
+    private val processor = MediaProcessor()
 
     val activeCount: Int get() = _jobs.value.count { it.isActive }
 
@@ -112,7 +117,7 @@ class DownloadManager(
         updateJob(id) {
             if (it.state == JobState.FAILED || it.state == JobState.CANCELLED) {
                 it.copy(state = JobState.QUEUED, stage = Stage.QUEUED, progress = null, error = null, log = emptyList(),
-                    speed = null, eta = null, subLabel = null, outputFiles = emptyList())
+                    speed = null, eta = null, subLabel = null, outputFiles = emptyList(), note = null, warning = null)
             } else it
         }
         schedule()
@@ -166,18 +171,35 @@ class DownloadManager(
 
     private suspend fun execute(id: String) {
         val job = job(id) ?: return
+        val processing = job.request.processing
+        // Files that still need work are kept in a private folder, so the destination only ever gets finished ones,
+        // and cancelling can't leave an uncleaned file behind.
+        val workDir = if (processing.isActive) job.destinationDir.toAbsolutePath().resolve(".linkload-${id.take(8)}") else null
+        var applied = processing
         try {
             Files.createDirectories(job.destinationDir)
-            val files = when (val r = job.request) {
-                is DownloadRequest.YtDlp -> runYtDlp(job, r)
-                is DownloadRequest.XImages -> runImages(job, r)
-                is DownloadRequest.Gallery -> runGallery(job, r)
+            if (workDir != null) {
+                Files.createDirectories(workDir)
+                if (Os.isWindows) runCatching { Files.setAttribute(workDir, "dos:hidden", true) }
             }
+            val downloadDir = workDir?.resolve("d")?.also { Files.createDirectories(it) }
+            val staged = if (downloadDir != null) job.copy(destinationDir = downloadDir) else job
+            val downloaded = when (val r = job.request) {
+                is DownloadRequest.YtDlp -> runYtDlp(staged, r)
+                is DownloadRequest.XImages -> runImages(staged, r)
+                is DownloadRequest.Gallery -> runGallery(staged, r)
+                is DownloadRequest.LocalFiles -> r.files.filter { it.exists() }
+            }
+            val files = if (workDir != null && downloaded.isNotEmpty()) {
+                val done = processFiles(job, downloaded, workDir)
+                applied = done.applied
+                done.files
+            } else downloaded
             if (files.isEmpty()) throw UserFacingException(UserError(ErrorKind.UNKNOWN, "The download finished but no file was saved."))
             updateJob(id) { it.copy(outputFiles = files) }
             uploadToDriveIfEnabled(id, files)
             updateJob(id) { it.copy(state = JobState.COMPLETED, stage = Stage.DONE, progress = 1f, outputFiles = files, speed = null, eta = null, subLabel = null) }
-            recordHistory(job(id)!!)
+            recordHistory(job(id)!!, applied)
             _events.tryEmit(DownloadEvent.Completed(job(id)!!))
         } catch (e: CancellationException) {
             updateJob(id) { it.copy(state = JobState.CANCELLED, speed = null, eta = null, progress = null) }
@@ -192,6 +214,88 @@ class DownloadManager(
         } catch (e: Exception) {
             log.error("job {} failed", id, e)
             fail(id, UserError(ErrorKind.UNKNOWN, ErrorMapper.messageFor(ErrorKind.UNKNOWN, e.message ?: ""), e.stackTraceToString()))
+        } finally {
+            if (workDir != null) withContext(NonCancellable) {
+                processes[id]?.let { if (it.isAlive) ProcessRunner.destroyTree(it) } // Windows can't delete files in use
+                deleteTree(workDir)
+            }
+        }
+    }
+
+    private fun deleteTree(dir: Path) {
+        if (!dir.toFile().deleteRecursively()) log.warn("couldn't remove work folder {}", dir)
+    }
+
+    // ------------------------------------------------------------------ shrinking + Incognito
+
+    private class Processed(val files: List<Path>, val applied: Processing)
+
+    private suspend fun processFiles(job: DownloadJob, files: List<Path>, workDir: Path): Processed {
+        val ffmpeg = tools.paths?.ffmpeg ?: throw UserFacingException(UserError(ErrorKind.TOOLS_MISSING, ErrorMapper.messageFor(ErrorKind.TOOLS_MISSING)))
+        val p = job.request.processing
+        val local = job.request is DownloadRequest.LocalFiles
+        val saved = mutableListOf<Path>()
+        val warnings = mutableListOf<String>()
+        var before = 0L
+        var after = 0L
+        var shrunk = 0
+        var cleaned = 0
+        updateJob(job.id) { it.copy(progress = null, speed = null, eta = null, subLabel = null) }
+
+        files.forEachIndexed { i, file ->
+            val listener = object : MediaProcessor.Listener {
+                override fun onProgress(stage: Stage, fraction: Float?) = updateJob(job.id) {
+                    it.copy(stage = stage, progress = fraction?.let { f -> (i + f) / files.size },
+                        subLabel = if (files.size > 1) "File ${i + 1} of ${files.size}" else null)
+                }
+                override fun onProcess(process: Process) { processes[job.id] = process }
+            }
+            val r = processor.process(file, workDir, p, ffmpeg, listener)
+            r.warning?.let { warnings += it }
+            if (r.shrunk) { shrunk++; before += Files.size(file); after += Files.size(r.file) }
+            if (r.cleaned) cleaned++
+            if (local && r.file == file) return@forEachIndexed // nothing changed: don't make a copy
+            saved.add(place(job, file, r.file, i, workDir))
+        }
+
+        if (saved.isEmpty()) {
+            val message = warnings.firstOrNull() ?: "This video is already about as small as it gets, so nothing was changed."
+            throw UserFacingException(UserError(ErrorKind.UNKNOWN, message, warnings.joinToString("\n").ifEmpty { message }))
+        }
+        val wantedShrink = p.shrink != ShrinkLevel.OFF && files.any(MediaTypes::isVideo)
+        val note = when {
+            shrunk > 0 -> Format.savings(before, after)
+            wantedShrink && warnings.isEmpty() -> "Already small, kept as is"
+            else -> null
+        }
+        val warning = warnings.distinct().joinToString(" ").ifEmpty { null }
+        updateJob(job.id) { it.copy(note = note, warning = warning) }
+        return Processed(saved, p.copy(
+            shrink = if (shrunk > 0) p.shrink else ShrinkLevel.OFF,
+            incognito = p.incognito && cleaned == files.size,
+        ))
+    }
+
+    /** Moves a finished file out of the work folder under its final, unused name. */
+    private fun place(job: DownloadJob, original: Path, result: Path, index: Int, workDir: Path): Path {
+        val request = job.request
+        val incognito = request.processing.incognito
+        val name = original.fileName.toString().substringBeforeLast('.')
+        val dir: Path
+        val base: String
+        if (request is DownloadRequest.LocalFiles) {
+            dir = original.toAbsolutePath().parent
+            val suffix = if (request.processing.shrink != ShrinkLevel.OFF) " (small)" else " (incognito)"
+            base = (if (incognito) FileNames.withoutId(name) else name) + suffix
+        } else {
+            // keeps playlist subfolders
+            dir = job.destinationDir.toAbsolutePath().resolve(workDir.resolve("d").relativize(original.toAbsolutePath().parent).toString())
+            // photo names are made of the account and post ID
+            base = if (incognito && request !is DownloadRequest.YtDlp) "${request.platform.displayName} ${index + 1}" else name
+        }
+        Files.createDirectories(dir)
+        return synchronized(lock) {
+            FileNames.unique(dir, base, MediaTypes.ext(result)).also { Files.move(result, it) }
         }
     }
 
@@ -442,7 +546,8 @@ class DownloadManager(
 
     // ------------------------------------------------------------------ history
 
-    private fun recordHistory(job: DownloadJob) {
+    /** [applied] is what was really done, so a file is never listed as Incognito when cleaning it failed. */
+    private fun recordHistory(job: DownloadJob, applied: Processing) {
         val size = job.outputFiles.sumOf { runCatching { Files.size(it) }.getOrDefault(0L) }
         history.add(
             HistoryEntry(
@@ -452,14 +557,18 @@ class DownloadManager(
                 sourceUrl = job.request.sourceUrl,
                 thumbnail = job.request.thumbnail,
                 files = job.outputFiles.map { it.toString() },
-                formatLabel = formatLabel(job.request),
+                formatLabel = formatLabel(job.request, applied),
                 sizeBytes = size,
             ),
         )
     }
 
     companion object {
-        fun formatLabel(r: DownloadRequest): String = when (r) {
+        fun formatLabel(r: DownloadRequest, processing: Processing = r.processing): String =
+            listOfNotNull(baseLabel(r), processing.label).joinToString(" · ")
+
+        private fun baseLabel(r: DownloadRequest): String? = when (r) {
+            is DownloadRequest.LocalFiles -> null
             is DownloadRequest.XImages -> if (r.photos.size == 1) "Image" else "${r.photos.size} images"
             is DownloadRequest.Gallery -> (r.indices?.size ?: r.itemCount).let { n -> if (n == 1) "1 file" else "$n files" }
             is DownloadRequest.YtDlp -> {

@@ -59,6 +59,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import app.linkload.core.model.DownloadJob
+import app.linkload.core.model.DownloadRequest
 import app.linkload.core.model.Platform
 import app.linkload.core.model.XPost
 import app.linkload.core.platform.AppDirs
@@ -85,6 +86,7 @@ import app.linkload.ui.downloads.DownloadsScreen
 import app.linkload.ui.home.HomeScreen
 import app.linkload.ui.library.LibraryActions
 import app.linkload.ui.library.LibraryScreen
+import app.linkload.ui.library.ProcessFilesDialog
 import app.linkload.ui.settings.EngineInfo
 import app.linkload.ui.settings.SettingsScreen
 import app.linkload.ui.setup.SetupScreen
@@ -109,6 +111,7 @@ sealed interface ModalState {
     data object Licenses : ModalState
     data object ConfirmExit : ModalState
     data class ConnectSite(val platform: Platform) : ModalState
+    data class ProcessFiles(val entry: HistoryEntry) : ModalState
     data class UpdateAvailable(val release: AppRelease) : ModalState
 }
 
@@ -193,9 +196,11 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
                 is DownloadEvent.Completed -> {
                     val files = ev.job.outputFiles
                     val where = files.firstOrNull()?.parent?.fileName?.toString() ?: "folder"
+                    val saved = if (files.size == 1) "Saved to $where" else "Saved ${files.size} files to $where"
+                    val warning = ev.job.warning
                     toaster.show(
-                        if (files.size == 1) "Saved to $where" else "Saved ${files.size} files to $where",
-                        ToastKind.SUCCESS,
+                        listOfNotNull(saved, warning ?: ev.job.note).joinToString(" · "),
+                        if (warning != null) ToastKind.ERROR else ToastKind.SUCCESS,
                         listOf(
                             ToastAction("Open") { files.firstOrNull()?.let(OsIntegration::open) },
                             ToastAction("Show in folder") { files.firstOrNull()?.let(OsIntegration::reveal) },
@@ -320,6 +325,22 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
                                     controller.modal = null
                                     toaster.show("${info.platform.displayName} connected", ToastKind.SUCCESS)
                                     container.home.retryPreview()
+                                },
+                                onClose = { controller.modal = null },
+                            )
+                        }
+                        is ModalState.ProcessFiles -> Modal(onDismiss = { controller.modal = null }) {
+                            ProcessFilesDialog(
+                                entry = m.entry,
+                                defaults = settings.processing,
+                                onStart = { p ->
+                                    controller.modal = null
+                                    val files = m.entry.files.map { Path.of(it) }
+                                    container.downloads.enqueue(
+                                        DownloadRequest.LocalFiles(files, m.entry.title, m.entry.thumbnail, m.entry.sourceUrl, m.entry.platform, p),
+                                        files.first().toAbsolutePath().parent,
+                                    )
+                                    toaster.show("Working on it…", ToastKind.INFO, listOf(ToastAction("View") { controller.screen = Screen.DOWNLOADS }), durationMs = 3500)
                                 },
                                 onClose = { controller.modal = null },
                             )
@@ -515,6 +536,7 @@ private fun MainLayout(
                             container.home.paste(entry.sourceUrl)
                             controller.screen = Screen.HOME
                         }
+                        override fun shrinkOrClean(entry: HistoryEntry) { controller.modal = ModalState.ProcessFiles(entry) }
                         override fun setView(view: LibraryView) = container.settings.update { it.copy(libraryView = view) }
                         override val uploadToDrive: ((HistoryEntry) -> Unit)? = if (driveToken == null) null else { entry ->
                             toaster.show("Uploading to Google Drive…", ToastKind.INFO, durationMs = 3000)
