@@ -1,6 +1,6 @@
 package app.linkload.ui.settings
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import app.linkload.core.ytdlp.YtDlpCommandBuilder
 import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.DropdownSelector
 import app.linkload.ui.components.ProcessingOptions
+import app.linkload.ui.components.clickableRow
 import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.Mono
 import app.linkload.ui.theme.PageWidth
@@ -68,7 +70,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(Space.xl))
 
             Section("Appearance") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label("Theme", Modifier.weight(1f))
                     ChoiceChips(ThemeMode.entries.toList(), settings.theme, { it.name.lowercase().replaceFirstChar(Char::uppercase) }, { m -> onChange { it.copy(theme = m) } })
                 }
@@ -77,7 +79,7 @@ fun SettingsScreen(
             }
 
             Section("Saving") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Label("Default download folder")
                         Text(settings.downloadDir ?: defaultFolder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -93,22 +95,22 @@ fun SettingsScreen(
             }
 
             Section("Defaults") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label("Format", Modifier.weight(1f))
                     ChoiceChips(listOf(OutputFormat.MP4, OutputFormat.MOV, OutputFormat.AUDIO), settings.defaultFormat, { it.label }, { f -> onChange { it.copy(defaultFormat = f) } })
                 }
                 Divider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label("Max video quality", Modifier.weight(1f))
                     DropdownSelector(settings.defaultMaxHeight, listOf(null, 2160, 1440, 1080, 720, 480), { h -> h?.let { "${it}p" } ?: "Best available" }, { h -> onChange { it.copy(defaultMaxHeight = h) } })
                 }
                 Divider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label("Audio format", Modifier.weight(1f))
                     ChoiceChips(AudioFormat.entries.toList(), settings.defaultAudioFormat, { it.label }, { a -> onChange { it.copy(defaultAudioFormat = a) } })
                 }
                 Divider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label("MP3 bitrate", Modifier.weight(1f))
                     ChoiceChips(listOf(128, 192, 320), settings.mp3Bitrate, { "$it kbps" }, { b -> onChange { it.copy(mp3Bitrate = b) } })
                 }
@@ -132,7 +134,7 @@ fun SettingsScreen(
             }
 
             Section("Downloads") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Label("Videos at the same time")
                         Text("Video and audio downloads use lots of bandwidth and CPU.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,7 +142,7 @@ fun SettingsScreen(
                     ChoiceChips(listOf(1, 2, 3, 4), settings.maxParallel, { it.toString() }, { n -> onChange { it.copy(maxParallel = n) } })
                 }
                 Divider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Label("Photos at the same time")
                         Text("Photo posts are small, so more can run in parallel.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -219,8 +221,13 @@ fun SettingsScreen(
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = Space.s, top = Space.s))
-    Surface(shape = Corner.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.l)) { content() }
+    Surface(
+        shape = Corner.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = Space.l, vertical = Space.m)) { content() }
     }
     Spacer(Modifier.height(Space.xl))
 }
@@ -233,7 +240,7 @@ private fun Divider() = HorizontalDivider(Modifier.padding(vertical = Space.s), 
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clickableRow { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleSmall)
             hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

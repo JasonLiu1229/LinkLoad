@@ -1,6 +1,5 @@
 package app.linkload.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,7 +64,7 @@ private fun shrinkHint(level: ShrinkLevel) = when (level) {
 
 @Composable
 private fun OptionSwitch(icon: ImageVector, label: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clickableRow { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(20.dp), tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {

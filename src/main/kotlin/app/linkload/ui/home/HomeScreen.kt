@@ -70,6 +70,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -94,12 +96,13 @@ import app.linkload.ui.components.SectionLabel
 import app.linkload.ui.components.SkeletonBox
 import app.linkload.ui.components.TimelineFrames
 import app.linkload.ui.components.TipIconButton
+import app.linkload.ui.components.clickableRow
 import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
 import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.LocalIsDark
-import app.linkload.ui.theme.PlatformColors
 import app.linkload.ui.theme.PageWidth
+import app.linkload.ui.theme.PlatformColors
 import app.linkload.ui.theme.Space
 
 /** Room Home needs (without the navigation rail) for two columns: a window of about 1200 dp. */
@@ -317,7 +320,8 @@ private fun PasteField(
             }
         },
         trailingIcon = {
-            Row(Modifier.padding(end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+            // inside a text field, buttons would otherwise show its typing cursor
+            Row(Modifier.padding(end = Space.s).pointerHoverIcon(PointerIcon.Default, overrideDescendants = true), verticalAlignment = Alignment.CenterVertically) {
                 if (value.isNotEmpty()) TipIconButton(AppIcons.Close, "Clear (Esc)", onClear)
                 FilledTonalButton(onClick = onPaste, shape = Corner.pill) {
                     Icon(AppIcons.Paste, null, Modifier.size(18.dp))
@@ -465,9 +469,9 @@ private fun PostPreview(post: XPost) = PreviewSurface {
                 XPostKind.MIXED -> "Media post"
             })
         }
-        if (post.text.isNotBlank()) {
+        if (post.displayText.isNotBlank()) {
             Spacer(Modifier.height(Space.s))
-            Text(post.text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            Text(post.displayText, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
         val thumbs = post.media.mapNotNull { it.thumbnailUrl ?: it.url.takeIf { _ -> it.type == app.linkload.core.model.XMediaType.PHOTO } }
         if (thumbs.isNotEmpty()) {
@@ -710,7 +714,7 @@ private fun PlaylistPicker(s: HomeState, pl: app.linkload.core.model.PlaylistInf
                         items(pl.entries, key = { it.index }) { e ->
                             val checked = selected == null || e.index in selected
                             Row(
-                                Modifier.fillMaxWidth().clickable { vm.togglePlaylistItem(e.index) }.padding(horizontal = Space.s, vertical = Space.xs),
+                                Modifier.fillMaxWidth().clip(Corner.small).clickable { vm.togglePlaylistItem(e.index) }.padding(horizontal = Space.s, vertical = Space.xs),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(checked, onCheckedChange = { vm.togglePlaylistItem(e.index) })
@@ -797,7 +801,7 @@ private fun PostOptionsPanel(part: OptionsPart, s: HomeState, post: XPost, vm: H
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = Space.xs),
+        Modifier.clickableRow(enabled) { onChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),

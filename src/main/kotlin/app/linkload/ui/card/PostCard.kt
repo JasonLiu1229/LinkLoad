@@ -127,9 +127,9 @@ fun PostCard(post: XPost, images: CardImages, style: CardStyle, modifier: Modifi
                 .padding(20.dp),
         ) {
             Header(post, images.avatar, p, style.roundAvatar, avatarSize = 48.dp)
-            if (post.text.isNotBlank()) {
+            if (post.displayText.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
-                Text(linkify(post.text, p.link), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp, color = p.text))
+                Text(linkify(post.displayText, p.link), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp, color = p.text))
             }
             if (style.showMedia && images.media.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))

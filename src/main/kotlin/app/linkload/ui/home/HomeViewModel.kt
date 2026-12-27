@@ -372,7 +372,7 @@ class HomeViewModel(
                 XMode.IMAGES -> DownloadRequest.XImages(p.post, s.selectedPhotos.sorted().map { p.post.photos[it] }, s.options.processing.copy(shrink = ShrinkLevel.OFF))
                 XMode.VIDEO -> DownloadRequest.YtDlp(
                     link = p.link,
-                    title = "@${p.post.authorHandle} · " + p.post.text.lineSequence().firstOrNull().orEmpty().take(80).ifBlank { "video" },
+                    title = "@${p.post.authorHandle} · " + p.post.displayText.lineSequence().firstOrNull().orEmpty().take(80).ifBlank { "video" },
                     thumbnail = (p.post.videos + p.post.gifs).firstOrNull()?.thumbnailUrl,
                     options = s.options.copy(embedThumbnail = false),
                 )

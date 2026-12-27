@@ -38,6 +38,14 @@ class HomeStateTest {
         assertEquals("Post card", HomeState(preview = post, xMode = XMode.CARD).summary)
     }
 
+    @Test fun mediaLinksAreLeftOutOfPostText() {
+        fun shown(text: String, media: List<XMedia> = listOf(photo)) = post.post.copy(text = text, media = media).displayText
+        assertEquals("Look at this", shown("Look at this https://t.co/uXSmIGr1ab"))
+        assertEquals("", shown("https://t.co/JGkIANXwIW"))
+        assertEquals("https://t.co/a1 in the middle", shown("https://t.co/a1 in the middle"))
+        assertEquals("Read https://t.co/a1", shown("Read https://t.co/a1", media = emptyList()), "without media it's a real link")
+    }
+
     @Test fun optionsOnlyShowForLoadedLinks() {
         assertFalse(HomeState().loaded)
         assertFalse(HomeState(preview = Preview.Loading(video.link)).loaded)

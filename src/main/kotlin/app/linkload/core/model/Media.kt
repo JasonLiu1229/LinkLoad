@@ -99,6 +99,10 @@ data class XPost(
     val media: List<XMedia>,
     val quote: XPost? = null,
 ) {
+    /** The text without the t.co link X adds at the end for the post's own photo or video. */
+    val displayText: String
+        get() = if (media.isEmpty() && quote == null) text.trim() else text.replace(Regex("(\\s*https://t\\.co/\\w+)+\\s*$"), "").trim()
+
     val photos: List<XMedia> get() = media.filter { it.type == XMediaType.PHOTO }
     val videos: List<XMedia> get() = media.filter { it.type == XMediaType.VIDEO }
     val gifs: List<XMedia> get() = media.filter { it.type == XMediaType.GIF }

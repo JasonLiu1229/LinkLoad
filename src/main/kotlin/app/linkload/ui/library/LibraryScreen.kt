@@ -263,12 +263,10 @@ private fun ListItem(
             Spacer(Modifier.width(Space.m))
             Column(Modifier.weight(1f)) {
                 Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(e.files.firstOrNull()?.let { Path.of(it).fileName.toString() } ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(e.formatLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (isMissing) MissingBadge(Modifier.padding(horizontal = Space.s))
-            PlatformBadge(e.platform)
-            Spacer(Modifier.width(Space.m))
-            Text(e.formatLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(150.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.padding(start = Space.m).width(120.dp)) { PlatformBadge(e.platform) }
             Text(Format.bytes(e.sizeBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
             Text(Format.shortDate(e.completedAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
             ItemMenu(e, isMissing, actions, onToggle, onDelete)

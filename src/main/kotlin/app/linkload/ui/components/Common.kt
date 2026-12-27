@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -51,11 +53,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import app.linkload.core.model.Platform
 import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
@@ -183,6 +187,22 @@ fun TipIconButton(
     }
 }
 
+/**
+ * A row you can click anywhere, e.g. to flip its switch. The hover highlight is rounded and reaches a little past the
+ * text on both sides, while the text itself stays lined up with its neighbours.
+ */
+fun Modifier.clickableRow(enabled: Boolean = true, onClick: () -> Unit): Modifier = this
+    .fillMaxWidth()
+    .layout { measurable, constraints ->
+        val bleed = Space.s.roundToPx()
+        val row = measurable.measure(constraints.offset(horizontal = bleed * 2))
+        layout((row.width - bleed * 2).coerceAtLeast(0), row.height) { row.place(-bleed, 0) }
+    }
+    .clip(Corner.small)
+    .clickable(enabled = enabled, onClick = onClick)
+    .padding(horizontal = Space.s, vertical = Space.xs)
+    .heightIn(min = 40.dp)
+
 /** Single-select chips. */
 @Composable
 fun <T> ChoiceChips(
@@ -204,6 +224,8 @@ fun <T> ChoiceChips(
                     label = { Text(label(o)) },
                     leadingIcon = if (o == selected) ({ Icon(AppIcons.Check, null, Modifier.size(18.dp)) }) else null,
                     shape = Corner.small,
+                    // the default hover shadow shows through transparent chips as a second box
+                    elevation = null,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,

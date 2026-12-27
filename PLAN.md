@@ -467,7 +467,8 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - Library cards: hover follows the rounded corners, the format label has a full line, the actions button is three dots.
 - The clipboard suggestion goes away once that link is in the field. A failed download only pops up when you aren't on Downloads.
 - One column: Clip and pickers directly under the preview, then all choices.
-- Still to review: Accounts, Settings, Setup, dialogs, and the clip editor when it's on.
+- Second round (Settings, Accounts, Library list): `Modifier.clickableRow` for every switch row (rounded hover, 48 dp), chips without the hover shadow, buttons inside the paste field use the normal cursor, list rows show the full format label, Settings cards have the same border as other cards, post text without X's own media link.
+- Still to review: Setup, dialogs, and the clip editor when it's on.
 - After that: some X videos fail with "The site is slowing us down".
 
 **To do next**

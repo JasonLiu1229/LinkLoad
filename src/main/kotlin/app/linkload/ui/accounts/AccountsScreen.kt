@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,8 +60,8 @@ import app.linkload.ui.theme.AppIcons
 import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.LocalIsDark
 import app.linkload.ui.theme.Mono
-import app.linkload.ui.theme.PlatformColors
 import app.linkload.ui.theme.PageWidth
+import app.linkload.ui.theme.PlatformColors
 import app.linkload.ui.theme.Space
 import java.awt.FileDialog
 import java.awt.Frame
@@ -186,7 +187,7 @@ private fun SiteCard(platform: Platform, info: AccountInfo?, onConnect: () -> Un
             TextButton(onClick = onDisconnect) { Text("Disconnect") }
             OutlinedButton(onClick = onConnect, shape = Corner.medium) { Text("Reconnect") }
         } else {
-            Button(onClick = onConnect, shape = Corner.medium) { Text("Connect") }
+            FilledTonalButton(onClick = onConnect, shape = Corner.medium) { Text("Connect") }
         }
     }
 }
@@ -241,7 +242,7 @@ private fun DriveCard(
                 )
             }
             if (connected) TextButton(onClick = onDisconnect) { Text("Disconnect") }
-            else Button(onClick = onConnect, enabled = configured, shape = Corner.medium) { Text("Connect") }
+            else FilledTonalButton(onClick = onConnect, enabled = configured, shape = Corner.medium) { Text("Connect") }
         }
 
         if (connected) {
