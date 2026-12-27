@@ -72,6 +72,8 @@ fun SettingsScreen(
                     Label("Theme", Modifier.weight(1f))
                     ChoiceChips(ThemeMode.entries.toList(), settings.theme, { it.name.lowercase().replaceFirstChar(Char::uppercase) }, { m -> onChange { it.copy(theme = m) } })
                 }
+                Divider()
+                SwitchRow("Show recent downloads on Home", settings.showRecent) { v -> onChange { it.copy(showRecent = v) } }
             }
 
             Section("Saving") {
@@ -224,7 +226,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyLarge, modifier = modifier)
+private fun Label(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier)
 
 @Composable
 private fun Divider() = HorizontalDivider(Modifier.padding(vertical = Space.s), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -233,7 +235,7 @@ private fun Divider() = HorizontalDivider(Modifier.padding(vertical = Space.s), 
 private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.titleSmall)
             hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Spacer(Modifier.width(Space.m))

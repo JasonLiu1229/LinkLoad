@@ -16,11 +16,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,6 +102,11 @@ import app.linkload.ui.theme.PlatformColors
 import app.linkload.ui.theme.PageWidth
 import app.linkload.ui.theme.Space
 
+/** Room Home needs (without the navigation rail) for two columns: a window of about 1200 dp. */
+private val TWO_COLUMNS_FROM = 1080.dp
+private val WideContentWidth = 1400.dp
+private val PanelWidth = 400.dp
+
 private val QUALITY_STEPS = listOf(2160, 1440, 1080, 720, 480, 360)
 
 @Composable
@@ -116,118 +124,162 @@ fun HomeScreen(
     timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
     onOpenRecent: (HistoryEntry) -> Unit,
     onShowAllRecent: () -> Unit,
+    onHideRecent: () -> Unit,
     onOpenSignInSettings: () -> Unit,
     isSignedIn: (Platform) -> Boolean,
 ) {
     val s by vm.state.collectAsState()
-    val scroll = rememberScrollState()
+    val pageScroll = rememberScrollState()
+    val contentScroll = rememberScrollState()
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Space.xxl, vertical = Space.xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = PageWidth).fillMaxWidth().animateContentSize()) {
-                val idle = s.preview is Preview.None
-                AnimatedVisibility(idle, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Column(Modifier.fillMaxWidth().padding(top = Space.xxxl, bottom = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Paste a link to get started", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(Space.s))
-                        Text(
-                            "Videos, Shorts, Reels, playlists, posts, VODs and clips from YouTube, X, Twitch, Instagram and TikTok.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Two columns need a loaded link and the room for them.
+        val columns = maxWidth >= TWO_COLUMNS_FROM && (s.loaded || s.preview is Preview.Loading)
+        // The paste field must stay at the same place in this tree in every layout: if it were rebuilt when the layout
+        // switches, it would lose keyboard focus in the middle of typing a link.
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth()
+                    .then(if (columns) Modifier else Modifier.verticalScroll(pageScroll))
+                    .padding(horizontal = Space.xxl, vertical = Space.xl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    if (columns) Modifier.widthIn(max = WideContentWidth).fillMaxSize()
+                    else Modifier.widthIn(max = PageWidth).fillMaxWidth().animateContentSize(),
+                ) {
+                    val idle = s.preview is Preview.None
+                    AnimatedVisibility(idle, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        Column(Modifier.fillMaxWidth().padding(top = Space.xxxl, bottom = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Paste a link to get started", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(Space.s))
+                            Text(
+                                "Videos, Shorts, Reels, playlists, posts, VODs and clips from YouTube, X, Twitch, Instagram and TikTok.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
-                }
 
-                // ---- clipboard suggestion chip
-                AnimatedVisibility(s.clipboardSuggestion != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    val link = s.clipboardSuggestion
-                    if (link != null) {
-                        Row(Modifier.fillMaxWidth().padding(bottom = Space.m), horizontalArrangement = Arrangement.Center) {
-                            Surface(shape = Corner.pill, color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Row(Modifier.padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(8.dp).clip(CircleShape).background(PlatformColors.of(link.platform, LocalIsDark.current)))
-                                    Spacer(Modifier.width(Space.s))
-                                    Text("${link.platform.displayName} ${link.kind.label.lowercase()} link in your clipboard", style = MaterialTheme.typography.labelLarge)
-                                    TextButton(onClick = vm::useSuggestion) { Text("Use it") }
-                                    TipIconButton(AppIcons.Close, "Dismiss", vm::dismissSuggestion)
+                    // ---- clipboard suggestion chip
+                    AnimatedVisibility(s.clipboardSuggestion != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        val link = s.clipboardSuggestion
+                        if (link != null) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = Space.m), horizontalArrangement = Arrangement.Center) {
+                                Surface(shape = Corner.pill, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Row(Modifier.padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).clip(CircleShape).background(PlatformColors.of(link.platform, LocalIsDark.current)))
+                                        Spacer(Modifier.width(Space.s))
+                                        Text("${link.platform.displayName} ${link.kind.label.lowercase()} link in your clipboard", style = MaterialTheme.typography.labelLarge)
+                                        TextButton(onClick = vm::useSuggestion) { Text("Use it") }
+                                        TipIconButton(AppIcons.Close, "Dismiss", vm::dismissSuggestion)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                PasteField(
-                    value = s.input,
-                    detection = s.detection,
-                    focus = inputFocus,
-                    onFocused = onInputFocused,
-                    onChange = vm::onInputChange,
-                    onPaste = onPasteFromClipboard,
-                    onClear = vm::clear,
-                    onSubmit = { if (s.canDownload) submit(s, onDownload, onOpenCardEditor) },
-                )
-                (s.detection as? DetectionResult.Failure)?.let {
-                    Text(
-                        it.message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = Space.xl, top = Space.s),
+                    PasteField(
+                        value = s.input,
+                        detection = s.detection,
+                        focus = inputFocus,
+                        onFocused = onInputFocused,
+                        onChange = vm::onInputChange,
+                        onPaste = onPasteFromClipboard,
+                        onClear = vm::clear,
+                        onSubmit = { if (s.canDownload) submit(s, onDownload, onOpenCardEditor) },
                     )
-                }
+                    (s.detection as? DetectionResult.Failure)?.let {
+                        Text(
+                            it.message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = Space.xl, top = Space.s),
+                        )
+                    }
 
-                val igLink = s.link?.takeIf { it.platform == Platform.INSTAGRAM }
-                if (igLink != null && !isSignedIn(igLink.platform)) {
-                    Spacer(Modifier.height(Space.m))
-                    Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(AppIcons.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Spacer(Modifier.width(Space.m))
-                            Text(
-                                "Instagram usually needs you signed in. Connect your account once in Accounts.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = onOpenSignInSettings) { Text("Connect") }
+                    val igLink = s.link?.takeIf { it.platform == Platform.INSTAGRAM }
+                    if (igLink != null && !isSignedIn(igLink.platform)) {
+                        Spacer(Modifier.height(Space.m))
+                        Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(AppIcons.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Spacer(Modifier.width(Space.m))
+                                Text(
+                                    "Instagram usually needs you signed in. Connect your account once in Accounts.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = onOpenSignInSettings) { Text("Connect") }
+                            }
+                        }
+                    }
+
+                    if (columns) {
+                        Spacer(Modifier.height(Space.l))
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight().verticalScroll(contentScroll),
+                                verticalArrangement = Arrangement.spacedBy(Space.l),
+                            ) {
+                                PreviewArea(s, vm, onOpenSignInSettings)
+                                OptionsContent(OptionsPart.CONTENT, s, vm, onOpenUrl, onCopyText, timelineFramesFor)
+                                if (recent.isNotEmpty()) {
+                                    RecentStrip(recent, onOpenRecent, onShowAllRecent, onHideRecent, Modifier.padding(top = Space.s))
+                                }
+                            }
+                            OptionsPanel(s) {
+                                if (s.loaded) {
+                                    Column(
+                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Space.l),
+                                        verticalArrangement = Arrangement.spacedBy(Space.l),
+                                    ) {
+                                        OptionsContent(OptionsPart.CHOICES, s, vm, onOpenUrl, onCopyText, timelineFramesFor)
+                                    }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                    PanelActions(s, destinationLabel, onDownload, onOpenCardEditor)
+                                } else {
+                                    OptionsSkeleton()
+                                }
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.height(Space.xl))
+                        PreviewArea(s, vm, onOpenSignInSettings)
+                        if (s.loaded) {
+                            Spacer(Modifier.height(Space.l))
+                            Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
+                                OptionsContent(OptionsPart.ALL, s, vm, onOpenUrl, onCopyText, timelineFramesFor)
+                            }
+                        }
+                        if (recent.isNotEmpty()) {
+                            RecentStrip(recent, onOpenRecent, onShowAllRecent, onHideRecent, Modifier.padding(top = Space.xxxl))
                         }
                     }
                 }
-
-                Spacer(Modifier.height(Space.xl))
-
-                AnimatedContent(
-                    targetState = s.preview,
-                    contentKey = { p -> p::class },
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "preview",
-                ) { preview ->
-                    when (preview) {
-                        Preview.None -> Spacer(Modifier.height(0.dp))
-                        is Preview.Loading -> SkeletonPreview()
-                        is Preview.Failed -> PreviewError(preview, onRetry = vm::retryPreview, onOpenSignInSettings = onOpenSignInSettings)
-                        is Preview.Media -> MediaPreview(preview.link.kind, preview.info, preview.link.platform)
-                        is Preview.Post -> PostPreview(preview.post)
-                        is Preview.Gallery -> GalleryPreview(preview)
-                    }
-                }
-
-                val p = s.preview
-                if (p is Preview.Media || p is Preview.Post || p is Preview.Gallery) {
-                    Spacer(Modifier.height(Space.l))
-                    OptionsPanel(s, vm, onOpenUrl, onCopyText, timelineFramesFor)
-                    Spacer(Modifier.height(Space.xl))
-                    ActionRow(s, destinationLabel, onDownload, onOpenCardEditor)
-                }
-
-                if (recent.isNotEmpty()) {
-                    Spacer(Modifier.height(Space.xxxl))
-                    RecentStrip(recent, onOpenRecent, onShowAllRecent)
-                }
             }
+            if (s.loaded && !columns) ActionBar(s, destinationLabel, onDownload, onOpenCardEditor)
+        }
+    }
+}
+
+@Composable
+private fun PreviewArea(s: HomeState, vm: HomeViewModel, onOpenSignInSettings: () -> Unit) {
+    AnimatedContent(
+        targetState = s.preview,
+        contentKey = { p -> p::class },
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "preview",
+    ) { preview ->
+        when (preview) {
+            Preview.None -> Spacer(Modifier.height(0.dp))
+            is Preview.Loading -> SkeletonPreview()
+            is Preview.Failed -> PreviewError(preview, onRetry = vm::retryPreview, onOpenSignInSettings = onOpenSignInSettings)
+            is Preview.Media -> MediaPreview(preview.link.kind, preview.info, preview.link.platform)
+            is Preview.Post -> PostPreview(preview.post)
+            is Preview.Gallery -> GalleryPreview(preview)
         }
     }
 }
@@ -260,7 +312,7 @@ private fun PasteField(
         textStyle = MaterialTheme.typography.bodyLarge,
         leadingIcon = {
             AnimatedContent(link?.platform, label = "badge") { platform ->
-                if (platform != null) PlatformBadge(platform, Modifier.padding(start = Space.m))
+                if (platform != null) PlatformBadge(platform, Modifier.padding(start = Space.m, end = Space.s))
                 else Icon(AppIcons.Link, null, Modifier.padding(start = Space.xs), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -415,13 +467,13 @@ private fun PostPreview(post: XPost) = PreviewSurface {
         }
         if (post.text.isNotBlank()) {
             Spacer(Modifier.height(Space.s))
-            Text(post.text, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            Text(post.text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
         val thumbs = post.media.mapNotNull { it.thumbnailUrl ?: it.url.takeIf { _ -> it.type == app.linkload.core.model.XMediaType.PHOTO } }
         if (thumbs.isNotEmpty()) {
             Spacer(Modifier.height(Space.m))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                thumbs.take(4).forEach { NetImage(it, Modifier.height(110.dp).aspectRatio(1.4f).clip(Corner.small)) }
+                thumbs.take(4).forEach { NetImage(it, Modifier.weight(1f, fill = false).heightIn(max = 110.dp).aspectRatio(1.4f).clip(Corner.small)) }
             }
         }
         val stats = listOfNotNull(
@@ -439,39 +491,66 @@ private fun PostPreview(post: XPost) = PreviewSurface {
 
 // ---------------------------------------------------------------------------------- options
 
+/** Which options to show. [CONTENT] needs width (timeline, pictures, playlist items); [CHOICES] fit a narrow panel. */
+private enum class OptionsPart(val content: Boolean, val choices: Boolean) {
+    CONTENT(true, false), CHOICES(false, true), ALL(true, true)
+}
+
 @Composable
-private fun OptionsPanel(
+private fun OptionsContent(
+    part: OptionsPart,
     s: HomeState,
     vm: HomeViewModel,
     onOpenUrl: (String) -> Unit,
     onCopyText: (String) -> Unit,
     timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.l)) {
-        when (val p = s.preview) {
-            is Preview.Media -> MediaOptionsPanel(s, p, vm, onOpenUrl, timelineFramesFor)
-            is Preview.Post -> PostOptionsPanel(s, p.post, vm, onCopyText)
-            is Preview.Gallery -> GalleryOptionsPanel(s, p, vm)
-            else -> Unit
+    when (val p = s.preview) {
+        is Preview.Media -> MediaOptionsPanel(part, s, p, vm, onOpenUrl, timelineFramesFor)
+        is Preview.Post -> PostOptionsPanel(part, s, p.post, vm, onCopyText)
+        is Preview.Gallery -> GalleryOptionsPanel(part, s, p, vm)
+        else -> Unit
+    }
+}
+
+/** The card on the right in the two-column layout. */
+@Composable
+private fun OptionsPanel(s: HomeState, content: @Composable ColumnScope.() -> Unit) {
+    // a new link starts at the top of its options
+    androidx.compose.runtime.key(s.link?.canonicalUrl) {
+        Surface(
+            shape = Corner.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            modifier = Modifier.width(PanelWidth).fillMaxHeight(),
+        ) { Column(content = content) }
+    }
+}
+
+@Composable
+private fun OptionsSkeleton() {
+    Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.l)) {
+        repeat(3) {
+            SkeletonBox(Modifier.width(80.dp).height(16.dp))
+            SkeletonBox(Modifier.fillMaxWidth().height(32.dp))
         }
     }
 }
 
 @Composable
 private fun MediaOptionsPanel(
+    part: OptionsPart,
     s: HomeState,
     p: Preview.Media,
     vm: HomeViewModel,
     onOpenUrl: (String) -> Unit,
     timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
 ) {
-    // Created once per video; frames load lazily when the clip timeline is shown.
-    val framesScope = androidx.compose.runtime.rememberCoroutineScope()
-    val frames = androidx.compose.runtime.remember(p.info.id, p.link.canonicalUrl) { timelineFramesFor(p.info, framesScope) }
     val o = s.options
     val info = p.info
 
     if (info.isLive) {
+        if (!part.choices) return
         InfoBanner(
             AppIcons.Record,
             "This stream is live. LinkLoad records from now until you press Stop in Downloads, then saves an MP4.",
@@ -480,87 +559,92 @@ private fun MediaOptionsPanel(
         return
     }
 
-    if (p.link.kind == LinkKind.Slideshow || (p.link.platform == Platform.TIKTOK && !info.hasVideo)) {
-        InfoBanner(
-            AppIcons.Music,
-            "This is a photo slideshow. Only its sound can be saved right now: the photo downloader (gallery-dl) isn't available" +
-                (if (app.linkload.core.platform.Os.isMac) ". Install it with: brew install gallery-dl" else "."),
-        )
-    }
+    if (part.content) {
+        if (p.link.kind == LinkKind.Slideshow || (p.link.platform == Platform.TIKTOK && !info.hasVideo)) {
+            InfoBanner(
+                AppIcons.Music,
+                "This is a photo slideshow. Only its sound can be saved right now: the photo downloader (gallery-dl) isn't available" +
+                    (if (app.linkload.core.platform.Os.isMac) ". Install it with: brew install gallery-dl" else "."),
+            )
+        }
+        // playlist choices
+        val kind = p.link.kind
+        if (kind is LinkKind.VideoInPlaylist) {
+            Column {
+                SectionLabel("This link is part of a playlist")
+                Spacer(Modifier.height(Space.s))
+                ChoiceChips(listOf(false, true), o.playlist, { if (it) "Whole playlist" else "Just this video" }, vm::setWholePlaylist)
+            }
+        }
+        info.playlist?.let { pl -> PlaylistPicker(s, pl, vm) }
 
-    // playlist choices
-    val kind = p.link.kind
-    if (kind is LinkKind.VideoInPlaylist) {
+        s.clipDuration?.let { duration ->
+            // Created once per video; frames load lazily when the clip timeline is shown.
+            val framesScope = androidx.compose.runtime.rememberCoroutineScope()
+            val frames = androidx.compose.runtime.remember(p.info.id, p.link.canonicalUrl) { timelineFramesFor(p.info, framesScope) }
+            ClipEditor(
+                durationSeconds = duration,
+                range = o.clip,
+                onRangeChange = vm::setClip,
+                preciseCuts = o.preciseCuts,
+                onPreciseCutsChange = vm::setPreciseCuts,
+                thumbnail = info.thumbnail,
+                frames = frames,
+                initialStart = p.link.startSeconds?.toDouble(),
+                previewUrlAt = { sec -> previewUrl(p.link, sec) },
+                onOpenUrl = onOpenUrl,
+            )
+        }
+    }
+    if (part.choices) {
+        // format
         Column {
-            SectionLabel("This link is part of a playlist")
+            SectionLabel("Format")
             Spacer(Modifier.height(Space.s))
-            ChoiceChips(listOf(false, true), o.playlist, { if (it) "Whole playlist" else "Just this video" }, vm::setWholePlaylist)
+            val formats = if (info.hasVideo) listOf(OutputFormat.MP4, OutputFormat.MOV, OutputFormat.AUDIO) else listOf(OutputFormat.AUDIO)
+            ChoiceChips(formats, o.format, { it.label }, vm::setFormat)
         }
-    }
-    info.playlist?.let { pl -> PlaylistPicker(s, pl, vm) }
 
-    // format
-    Column {
-        SectionLabel("Format")
-        Spacer(Modifier.height(Space.s))
-        val formats = if (info.hasVideo) listOf(OutputFormat.MP4, OutputFormat.MOV, OutputFormat.AUDIO) else listOf(OutputFormat.AUDIO)
-        ChoiceChips(formats, o.format, { it.label }, vm::setFormat)
-    }
+        if (o.format == OutputFormat.AUDIO) {
+            AudioChoices(o.audioFormat, o.mp3Bitrate, vm)
+        } else {
+            Column {
+                SectionLabel("Quality")
+                Spacer(Modifier.height(Space.s))
+                val available = if (info.playlist != null) QUALITY_STEPS
+                else QUALITY_STEPS.filter { q -> info.availableHeights.any { it >= q } }.ifEmpty { info.availableHeights.take(1) }
+                ChoiceChips(listOf<Int?>(null) + available, o.maxHeight, { h -> h?.let(::qualityLabel) ?: "Best" }, vm::setHeight)
+            }
+            if (o.format == OutputFormat.MOV && (o.maxHeight == null || o.maxHeight > 1080) && !o.maxCompatibility) {
+                InfoBanner(AppIcons.Info, "Above 1080p, YouTube only offers VP9/AV1. Turn on “Maximum compatibility” under More if QuickTime can't play the file.")
+            }
+        }
 
-    if (o.format == OutputFormat.AUDIO) {
-        AudioChoices(o.audioFormat, o.mp3Bitrate, vm)
-    } else {
+        ProcessingOptions(o.processing, vm::setProcessing, canShrink = o.format != OutputFormat.AUDIO)
+
+        // extras
         Column {
-            SectionLabel("Quality")
-            Spacer(Modifier.height(Space.s))
-            val available = if (info.playlist != null) QUALITY_STEPS
-            else QUALITY_STEPS.filter { q -> info.availableHeights.any { it >= q } }.ifEmpty { info.availableHeights.take(1) }
-            ChoiceChips(listOf<Int?>(null) + available, o.maxHeight, { h -> h?.let(::qualityLabel) ?: "Best" }, vm::setHeight)
-        }
-        if (o.format == OutputFormat.MOV && (o.maxHeight == null || o.maxHeight > 1080) && !o.maxCompatibility) {
-            InfoBanner(AppIcons.Info, "Above 1080p, YouTube only offers VP9/AV1. Turn on “Maximum compatibility” under More if QuickTime can't play the file.")
-        }
-    }
-
-    s.clipDuration?.let { duration ->
-        ClipEditor(
-            durationSeconds = duration,
-            range = o.clip,
-            onRangeChange = vm::setClip,
-            preciseCuts = o.preciseCuts,
-            onPreciseCutsChange = vm::setPreciseCuts,
-            thumbnail = info.thumbnail,
-            frames = frames,
-            initialStart = p.link.startSeconds?.toDouble(),
-            previewUrlAt = { sec -> previewUrl(p.link, sec) },
-            onOpenUrl = onOpenUrl,
-        )
-    }
-
-    ProcessingOptions(o.processing, vm::setProcessing, canShrink = o.format != OutputFormat.AUDIO)
-
-    // extras
-    Column {
-        TextButton(onClick = vm::toggleMore) {
-            Text(if (s.showMore) "Fewer options" else "More options")
-            Icon(if (s.showMore) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(18.dp))
-        }
-        AnimatedVisibility(s.showMore, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(Modifier.padding(start = Space.s)) {
-                ToggleRow("Embed thumbnail as cover art", o.embedThumbnail, enabled = !o.processing.incognito && (o.format == OutputFormat.MP4 || (o.format == OutputFormat.AUDIO && o.audioFormat != AudioFormat.WAV))) { v ->
-                    vm.updateOptions { it.copy(embedThumbnail = v) }
-                }
-                ToggleRow("Embed title, artist and date", o.embedMetadata, enabled = !o.processing.incognito) { v -> vm.updateOptions { it.copy(embedMetadata = v) } }
-                if (p.link.platform == Platform.YOUTUBE && s.options.clip == null) {
-                    ToggleRow("Cut out sponsors, self-promo and \"subscribe\" reminders (SponsorBlock)", o.removeSponsors) { v ->
-                        vm.updateOptions { it.copy(removeSponsors = v) }
+            TextButton(onClick = vm::toggleMore) {
+                Text(if (s.showMore) "Fewer options" else "More options")
+                Icon(if (s.showMore) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(18.dp))
+            }
+            AnimatedVisibility(s.showMore, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column(Modifier.padding(start = Space.s)) {
+                    ToggleRow("Embed thumbnail as cover art", o.embedThumbnail, enabled = !o.processing.incognito && (o.format == OutputFormat.MP4 || (o.format == OutputFormat.AUDIO && o.audioFormat != AudioFormat.WAV))) { v ->
+                        vm.updateOptions { it.copy(embedThumbnail = v) }
                     }
-                }
-                if (p.link.platform == Platform.YOUTUBE && o.format == OutputFormat.MP4) {
-                    ToggleRow("Download English subtitles", o.subtitles) { v -> vm.updateOptions { it.copy(subtitles = v) } }
-                }
-                if (o.format != OutputFormat.AUDIO) {
-                    ToggleRow("Maximum compatibility (re-encode to H.264/AAC, slower)", o.maxCompatibility) { v -> vm.updateOptions { it.copy(maxCompatibility = v) } }
+                    ToggleRow("Embed title, artist and date", o.embedMetadata, enabled = !o.processing.incognito) { v -> vm.updateOptions { it.copy(embedMetadata = v) } }
+                    if (p.link.platform == Platform.YOUTUBE && s.options.clip == null) {
+                        ToggleRow("Cut out sponsors, self-promo and \"subscribe\" reminders (SponsorBlock)", o.removeSponsors) { v ->
+                            vm.updateOptions { it.copy(removeSponsors = v) }
+                        }
+                    }
+                    if (p.link.platform == Platform.YOUTUBE && o.format == OutputFormat.MP4) {
+                        ToggleRow("Download English subtitles", o.subtitles) { v -> vm.updateOptions { it.copy(subtitles = v) } }
+                    }
+                    if (o.format != OutputFormat.AUDIO) {
+                        ToggleRow("Maximum compatibility (re-encode to H.264/AAC, slower)", o.maxCompatibility) { v -> vm.updateOptions { it.copy(maxCompatibility = v) } }
+                    }
                 }
             }
         }
@@ -644,19 +728,19 @@ private fun PlaylistPicker(s: HomeState, pl: app.linkload.core.model.PlaylistInf
 }
 
 @Composable
-private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCopyText: (String) -> Unit) {
+private fun PostOptionsPanel(part: OptionsPart, s: HomeState, post: XPost, vm: HomeViewModel, onCopyText: (String) -> Unit) {
     val modes = buildList {
         if (post.videos.isNotEmpty() || post.gifs.isNotEmpty()) add(XMode.VIDEO)
         if (post.photos.isNotEmpty()) add(XMode.IMAGES)
         add(XMode.CARD)
     }
-    Column {
+    if (part.choices) Column {
         SectionLabel("What do you want to save?")
         Spacer(Modifier.height(Space.s))
         ChoiceChips(modes, s.xMode, { if (it == XMode.VIDEO && post.videos.isEmpty()) "GIF" else it.label }, vm::setXMode)
     }
     when (s.xMode) {
-        XMode.VIDEO -> Column {
+        XMode.VIDEO -> if (part.choices) Column {
             SectionLabel("Format")
             Spacer(Modifier.height(Space.s))
             val formats = buildList {
@@ -671,7 +755,8 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
             Spacer(Modifier.height(Space.m))
             ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = s.options.format != OutputFormat.AUDIO && s.options.format != OutputFormat.GIF)
         }
-        XMode.IMAGES -> Column {
+        XMode.IMAGES -> {
+            if (part.content) Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel("${s.selectedPhotos.size} of ${post.photos.size} images · original quality", Modifier.weight(1f))
                 TextButton(onClick = { vm.selectAllPhotos(s.selectedPhotos.size != post.photos.size) }) {
@@ -692,10 +777,10 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
                     }
                 }
             }
-            Spacer(Modifier.height(Space.m))
-            ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = false)
+            }
+            if (part.choices) ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = false)
         }
-        XMode.CARD -> Row(verticalAlignment = Alignment.CenterVertically) {
+        XMode.CARD -> if (part.choices) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Turn this post into a clean image card you can share. Pick a style and export a PNG.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -734,85 +819,115 @@ fun InfoBanner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: Stri
 
 // ---------------------------------------------------------------------------------- actions & recent
 
+/** Bottom of the options card in the two-column layout. */
 @Composable
-private fun ActionRow(s: HomeState, destinationLabel: String, onDownload: (Boolean) -> Unit, onOpenCardEditor: (XPost) -> Unit) {
-    val p = s.preview
-    val isCard = p is Preview.Post && s.xMode == XMode.CARD
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Button(
-            onClick = { submit(s, onDownload, onOpenCardEditor) },
-            enabled = s.canDownload,
-            shape = Corner.medium,
-            modifier = Modifier.height(48.dp),
-        ) {
-            if (s.starting) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            } else {
-                Icon(
-                    when {
-                        isCard -> AppIcons.Card
-                        (p as? Preview.Media)?.info?.isLive == true -> AppIcons.Record
-                        else -> AppIcons.Download
-                    },
-                    null, Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(Space.m))
-            Text(
-                when {
-                    isCard -> "Create post card"
-                    (p as? Preview.Media)?.info?.isLive == true -> "Start recording"
-                    s.options.clip != null -> "Download clip"
-                    p is Preview.Gallery -> "Download ${s.selectedItems.size} file${if (s.selectedItems.size == 1) "" else "s"}"
-                    else -> "Download"
-                },
-                style = MaterialTheme.typography.titleSmall,
-            )
+private fun PanelActions(s: HomeState, destinationLabel: String, onDownload: (Boolean) -> Unit, onOpenCardEditor: (XPost) -> Unit) {
+    Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            DownloadButton(s, onDownload, onOpenCardEditor, Modifier.weight(1f))
+            if (!s.isPostCard) SaveToButton(s, onDownload)
         }
-        if (!isCard) {
-            Spacer(Modifier.width(Space.m))
-            OutlinedButton(onClick = { onDownload(true) }, enabled = s.canDownload, shape = Corner.medium, modifier = Modifier.height(48.dp)) {
-                Icon(AppIcons.FolderOpen, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(Space.s))
-                Text("Save to…")
+        if (!s.isPostCard) SavesTo(destinationLabel)
+    }
+}
+
+/** Fixed bar under the page in the one-column layout, so Download never scrolls away. */
+@Composable
+private fun ActionBar(s: HomeState, destinationLabel: String, onDownload: (Boolean) -> Unit, onOpenCardEditor: (XPost) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Row(
+                Modifier.padding(horizontal = Space.xxl, vertical = Space.m).widthIn(max = PageWidth).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.m),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.summary, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!s.isPostCard) SavesTo(destinationLabel)
+                }
+                if (!s.isPostCard) SaveToButton(s, onDownload)
+                DownloadButton(s, onDownload, onOpenCardEditor)
             }
-            Spacer(Modifier.width(Space.l))
-            Text(
-                "Saves to $destinationLabel",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }
 
 @Composable
-private fun RecentStrip(recent: List<HistoryEntry>, onOpen: (HistoryEntry) -> Unit, onShowAll: () -> Unit) {
-    Column {
+private fun DownloadButton(s: HomeState, onDownload: (Boolean) -> Unit, onOpenCardEditor: (XPost) -> Unit, modifier: Modifier = Modifier) {
+    val p = s.preview
+    val isLive = (p as? Preview.Media)?.info?.isLive == true
+    Button(onClick = { submit(s, onDownload, onOpenCardEditor) }, enabled = s.canDownload, shape = Corner.medium, modifier = modifier.height(48.dp)) {
+        if (s.starting) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+        } else {
+            Icon(if (s.isPostCard) AppIcons.Card else if (isLive) AppIcons.Record else AppIcons.Download, null, Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(Space.m))
+        Text(
+            when {
+                s.isPostCard -> "Create post card"
+                isLive -> "Start recording"
+                s.options.clip != null -> "Download clip"
+                p is Preview.Gallery -> "Download ${s.selectedItems.size} file${if (s.selectedItems.size == 1) "" else "s"}"
+                else -> "Download"
+            },
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SaveToButton(s: HomeState, onDownload: (Boolean) -> Unit) {
+    OutlinedButton(onClick = { onDownload(true) }, enabled = s.canDownload, shape = Corner.medium, modifier = Modifier.height(48.dp)) {
+        Icon(AppIcons.FolderOpen, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(Space.s))
+        Text("Save to…", maxLines = 1)
+    }
+}
+
+@Composable
+private fun SavesTo(destinationLabel: String) {
+    Text(
+        "Saves to $destinationLabel",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun RecentStrip(recent: List<HistoryEntry>, onOpen: (HistoryEntry) -> Unit, onShowAll: () -> Unit, onHide: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Recent", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onHide) { Text("Hide") }
             TextButton(onClick = onShowAll) { Text("Show all") }
         }
         Spacer(Modifier.height(Space.s))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            recent.take(5).forEach { e ->
-                Surface(
-                    onClick = { onOpen(e) },
-                    shape = Corner.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.width(160.dp),
-                ) {
-                    Column {
-                        NetImage(e.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        Column(Modifier.padding(Space.s)) {
-                            Text(e.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        // one row: as many as fit, at most five
+        BoxWithConstraints {
+            val slots = ((maxWidth + Space.m) / (140.dp + Space.m)).toInt().coerceIn(1, 5)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                recent.take(slots).forEach { e ->
+                    Surface(
+                        onClick = { onOpen(e) },
+                        shape = Corner.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column {
+                            NetImage(e.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                            Column(Modifier.padding(Space.s)) {
+                                Text(e.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
+                repeat(slots - recent.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -848,10 +963,10 @@ private fun GalleryPreview(p: Preview.Gallery) = PreviewSurface {
 }
 
 @Composable
-private fun GalleryOptionsPanel(s: HomeState, p: Preview.Gallery, vm: HomeViewModel) {
+private fun GalleryOptionsPanel(part: OptionsPart, s: HomeState, p: Preview.Gallery, vm: HomeViewModel) {
     val items = p.info.items
     val all = s.selectedItems.size == items.size
-    Column {
+    if (part.content) Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("${s.selectedItems.size} of ${items.size} selected · original quality", Modifier.weight(1f))
             TextButton(onClick = { vm.selectAllItems(!all) }) { Text(if (all) "Select none" else "Select all") }
@@ -890,7 +1005,6 @@ private fun GalleryOptionsPanel(s: HomeState, p: Preview.Gallery, vm: HomeViewMo
                 }
             }
         }
-        Spacer(Modifier.height(Space.l))
-        ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = p.info.videos.any { it.index in s.selectedItems })
     }
+    if (part.choices) ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = p.info.videos.any { it.index in s.selectedItems })
 }

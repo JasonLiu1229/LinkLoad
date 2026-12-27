@@ -455,7 +455,20 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - Spec (Apple HIG as the base; spacing from Fluent, Atlassian and Carbon) lives in `ui/theme/Tokens.kt`: `Space` 4/8/12/16/24/32/48, `Corner` 8/12/16/28 + pill, `PageWidth` 880, `AppColors`. `DesignTokensTest` fails on one-off values.
 - Smallest text is 12. Text and status icons aim for 4.5:1 contrast, control outlines for 3:1. Toasts with a button stay at least 6 s.
 - Settings and Accounts are centered at the same width as Home; Library and Downloads use the full window.
-- Next: step 2, Home layout (Download always visible, two columns on wide windows), mockup first. Step 3, review of every page.
+
+### 2026-12-27 — Design pass, step 2: Home layout
+- From about 1200 dp of window width, a loaded link shows two columns: preview, clip editor, pickers and Recent on the left; choices in a card on the right with Download fixed at its bottom. Below that: one column with a fixed bar (summary, Save to, Download).
+- `OptionsPart` decides which options go where, so both layouts share the same code. The paste field keeps its place in the tree so it doesn't lose focus when the layout switches.
+- Recent has a Hide button (with Undo) and a switch in Settings → Appearance (`showRecent`).
+
+### 2026-12-27 — Design pass, step 3: review from screenshots (Home, Downloads, Library)
+- Windows title bar follows the app theme (`TitleBar`, DwmSetWindowAttribute through JNA, the version FileKit already ships).
+- Chips no longer reserve 48 dp of height, so wrapped rows sit 8 dp apart. Library filters use the same chips and wrap in small windows.
+- Library cards: hover follows the rounded corners, the format label has a full line, the actions button is three dots.
+- The clipboard suggestion goes away once that link is in the field. A failed download only pops up when you aren't on Downloads.
+- One column: Clip and pickers directly under the preview, then all choices.
+- Still to review: Accounts, Settings, Setup, dialogs, and the clip editor when it's on.
+- After that: some X videos fail with "The site is slowing us down".
 
 **To do next**
 1. `./gradlew run` on Windows/macOS/Linux and fix compile errors from Compose/FileKit API drift, if any.

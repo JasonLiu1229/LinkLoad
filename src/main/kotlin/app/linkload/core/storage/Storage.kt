@@ -69,6 +69,8 @@ data class Settings(
     val lastEngineUpdateCheck: Long = 0,
     val acceptedNotice: Boolean = false,
     val clipboardDetection: Boolean = true,
+    /** The "Recent" row on Home. */
+    val showRecent: Boolean = true,
     val libraryView: LibraryView = LibraryView.GRID,
     val window: WindowPlacement = WindowPlacement(),
 )

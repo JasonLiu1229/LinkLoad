@@ -30,10 +30,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.linkload.core.model.Platform
@@ -190,21 +193,24 @@ fun <T> ChoiceChips(
     modifier: Modifier = Modifier,
     enabled: (T) -> Boolean = { true },
 ) {
-    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        options.forEach { o ->
-            FilterChip(
-                selected = o == selected,
-                onClick = { onSelect(o) },
-                enabled = enabled(o),
-                label = { Text(label(o)) },
-                leadingIcon = if (o == selected) ({ Icon(AppIcons.Check, null, Modifier.size(18.dp)) }) else null,
-                shape = Corner.small,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            )
+    // Chips reserve 48 dp of height for touch, which turned the 8 dp between wrapped rows into 24. This is a mouse app.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            options.forEach { o ->
+                FilterChip(
+                    selected = o == selected,
+                    onClick = { onSelect(o) },
+                    enabled = enabled(o),
+                    label = { Text(label(o)) },
+                    leadingIcon = if (o == selected) ({ Icon(AppIcons.Check, null, Modifier.size(18.dp)) }) else null,
+                    shape = Corner.small,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                )
+            }
         }
     }
 }

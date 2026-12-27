@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +46,7 @@ import app.linkload.core.model.Platform
 import app.linkload.core.storage.HistoryEntry
 import app.linkload.core.storage.LibraryView
 import app.linkload.core.util.Format
+import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.EmptyState
 import app.linkload.ui.components.LocalImage
 import app.linkload.ui.components.NetImage
@@ -120,12 +120,10 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
                     placeholder = { Text("Search your library") },
                     leadingIcon = { Icon(AppIcons.Search, null) },
                     shape = Corner.medium,
-                    modifier = Modifier.width(320.dp),
+                    modifier = Modifier.width(280.dp),
                 )
                 Spacer(Modifier.width(Space.m))
-                (listOf<Platform?>(null) + Platform.entries).forEach { p ->
-                    FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text(p?.displayName ?: "All") }, modifier = Modifier.padding(end = Space.s))
-                }
+                ChoiceChips(listOf<Platform?>(null) + Platform.entries, platform, { it?.displayName ?: "All" }, { platform = it }, Modifier.weight(1f))
             }
 
             // selection action bar
@@ -225,7 +223,7 @@ private fun GridItem(
         shape = Corner.large,
         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onToggle, onDoubleClick = onClick),
+        modifier = Modifier.clip(Corner.large).combinedClickable(onClick = onClick, onLongClick = onToggle, onDoubleClick = onClick),
     ) {
         Column(Modifier.padding(Space.s)) {
             Box {
@@ -239,10 +237,10 @@ private fun GridItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlatformBadge(e.platform)
                 Spacer(Modifier.width(Space.s))
-                Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("${Format.bytes(e.sizeBytes)} · ${Format.shortDate(e.completedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${Format.bytes(e.sizeBytes)} · ${Format.shortDate(e.completedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 ItemMenu(e, isMissing, actions, onToggle, onDelete)
             }
         }
@@ -257,7 +255,7 @@ private fun ListItem(
     Surface(
         shape = Corner.medium,
         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onToggle),
+        modifier = Modifier.fillMaxWidth().clip(Corner.medium).combinedClickable(onClick = onClick, onLongClick = onToggle),
     ) {
         Row(Modifier.padding(Space.s), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(isSelected, { onToggle() })
@@ -289,7 +287,7 @@ private fun MissingBadge(modifier: Modifier) {
 private fun ItemMenu(e: HistoryEntry, isMissing: Boolean, actions: LibraryActions, onSelect: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TipIconButton(AppIcons.ExpandMore, "Actions", { open = true })
+        TipIconButton(AppIcons.More, "Actions", { open = true })
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val first = e.files.firstOrNull()?.let { Path.of(it) }
             val close = { open = false }

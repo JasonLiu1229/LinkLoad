@@ -1,5 +1,6 @@
 package app.linkload.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -108,7 +109,8 @@ fun ClipEditor(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = Corner.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Column(Modifier.padding(Space.l)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -139,8 +139,8 @@ private fun JobRow(
                     JobState.COMPLETED -> {
                         StatusLine(AppIcons.CheckCircle, AppColors.status.success,
                             if (job.outputFiles.size == 1) "Saved · ${job.outputFiles.first().fileName}" else "Saved ${job.outputFiles.size} files")
-                        job.note?.let { StatusLine(AppIcons.Compress, MaterialTheme.colorScheme.onSurfaceVariant, it) }
-                        job.warning?.let { StatusLine(AppIcons.Warning, MaterialTheme.colorScheme.error, it) }
+                        job.note?.let { Spacer(Modifier.height(Space.xs)); StatusLine(AppIcons.Compress, MaterialTheme.colorScheme.onSurfaceVariant, it) }
+                        job.warning?.let { Spacer(Modifier.height(Space.xs)); StatusLine(AppIcons.Warning, MaterialTheme.colorScheme.error, it) }
                     }
                     JobState.FAILED -> StatusLine(AppIcons.Error, MaterialTheme.colorScheme.error, job.error?.message ?: "Failed")
                     JobState.CANCELLED -> StatusLine(AppIcons.Close, MaterialTheme.colorScheme.onSurfaceVariant, "Cancelled")

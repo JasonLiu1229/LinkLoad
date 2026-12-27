@@ -66,6 +66,29 @@ data class HomeState(
 ) {
     val link: DetectedLink? get() = (detection as? DetectionResult.Success)?.link
 
+    /** A link was read and can be downloaded, so options and the Download button are shown. */
+    val loaded: Boolean get() = preview is Preview.Media || preview is Preview.Post || preview is Preview.Gallery
+
+    val isPostCard: Boolean get() = preview is Preview.Post && xMode == XMode.CARD
+
+    /** What Download will save, in a few words: "MP4 · 1080p · Incognito". */
+    val summary: String
+        get() {
+            fun media(link: DetectedLink) = DownloadManager.formatLabel(DownloadRequest.YtDlp(link, "", null, options))
+            fun items(n: Int, noun: String) =
+                listOfNotNull("$n $noun${if (n == 1) "" else "s"}", if (options.processing.incognito) "Incognito" else null).joinToString(" · ")
+            return when (val p = preview) {
+                is Preview.Media -> media(p.link)
+                is Preview.Gallery -> items(selectedItems.size, "file")
+                is Preview.Post -> when (xMode) {
+                    XMode.VIDEO -> media(p.link)
+                    XMode.IMAGES -> items(selectedPhotos.size, "image")
+                    XMode.CARD -> "Post card"
+                }
+                else -> ""
+            }
+        }
+
     /** Duration for clipping, when this link can be clipped. */
     val clipDuration: Double?
         get() {
@@ -129,8 +152,12 @@ class HomeViewModel(
     fun onInputChange(text: String) {
         val detection = LinkDetector.detect(text)
         val prevLink = _state.value.link
-        _state.update { it.copy(input = text, detection = detection) }
         val link = (detection as? DetectionResult.Success)?.link
+        _state.update {
+            // once the copied link is in the field, there's nothing left to suggest
+            val used = link != null && it.clipboardSuggestion?.canonicalUrl == link.canonicalUrl
+            it.copy(input = text, detection = detection, clipboardSuggestion = if (used) null else it.clipboardSuggestion)
+        }
         if (link == null) {
             fetchJob?.cancel()
             _state.update { it.copy(preview = Preview.None) }

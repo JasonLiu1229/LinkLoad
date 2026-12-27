@@ -101,6 +101,8 @@ import java.awt.datatransfer.DataFlavor
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -208,7 +210,8 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
                         ),
                     )
                 }
-                is DownloadEvent.Failed -> toaster.show(
+                // the Downloads page already shows the error, with the same buttons
+                is DownloadEvent.Failed -> if (controller.screen != Screen.DOWNLOADS) toaster.show(
                     ev.job.error?.message ?: "Download failed",
                     ToastKind.ERROR,
                     listOf(
@@ -280,7 +283,10 @@ fun App(container: AppContainer, controller: AppController, appIcon: Painter, on
                     else -> MainLayout(container, controller, appIcon, settings.theme, jobs, history, ::destinationLabel, ::startDownload)
                 }
 
-                ToastHost(toaster, Modifier.align(Alignment.BottomCenter))
+                // Home keeps Download at the bottom of the window: messages go above it, not over it
+                val homeLoaded by remember { container.home.state.map { it.loaded }.distinctUntilChanged() }.collectAsState(false)
+                val overActions = ready && controller.screen == Screen.HOME && homeLoaded
+                ToastHost(toaster, Modifier.align(Alignment.BottomCenter).padding(bottom = if (overActions) 120.dp else 0.dp))
 
                 // ---- modals
                 controller.modal?.let { m ->
@@ -468,7 +474,7 @@ private fun MainLayout(
                 Screen.HOME -> HomeScreen(
                     vm = container.home,
                     destinationLabel = destinationLabel(),
-                    recent = history,
+                    recent = if (settings.showRecent) history else emptyList(),
                     inputFocus = controller.inputFocus,
                     onInputFocused = { controller.inputFocused = it },
                     onDownload = startDownload,
@@ -479,6 +485,11 @@ private fun MainLayout(
                     timelineFramesFor = { info, frameScope -> TimelineFrames.create(info, frameScope, container.tools.paths?.ffmpeg) },
                     onOpenRecent = { e -> e.files.firstOrNull()?.let { OsIntegration.open(Path.of(it)) } },
                     onShowAllRecent = { controller.screen = Screen.LIBRARY },
+                    onHideRecent = {
+                        container.settings.update { it.copy(showRecent = false) }
+                        toaster.show("Recent is hidden. You can turn it back on in Settings.", ToastKind.INFO,
+                            listOf(ToastAction("Undo") { container.settings.update { it.copy(showRecent = true) } }))
+                    },
                     onOpenSignInSettings = { controller.screen = Screen.ACCOUNTS },
                     isSignedIn = { platform -> platform in connectedAccounts },
                 )

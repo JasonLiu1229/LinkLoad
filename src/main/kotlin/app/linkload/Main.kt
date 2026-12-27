@@ -1,6 +1,8 @@
 package app.linkload
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -11,7 +13,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.linkload.core.platform.AppDirs
+import app.linkload.core.platform.TitleBar
 import app.linkload.core.storage.WindowPlacement
+import app.linkload.ui.theme.isDark
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
@@ -73,6 +77,9 @@ fun main() {
             onPreviewKeyEvent = { controller.onKey(it, container) },
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(900, 600) }
+            val settings by container.settings.settings.collectAsState()
+            val dark = isDark(settings.theme)
+            LaunchedEffect(dark) { TitleBar.setDark(window.windowHandle, dark) }
             App(container, controller, appIcon, onExit = ::quit)
         }
     }

@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.coil.network.ktor3)
     implementation(libs.filekit.dialogs.compose)
     implementation(libs.logback.classic)
+    implementation(libs.jna)
 
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))
