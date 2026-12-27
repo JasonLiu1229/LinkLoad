@@ -27,7 +27,7 @@ Requirements: a JDK 17+ to run Gradle (JDK 21 is downloaded automatically for th
 gradlew.bat run        # Windows
 ```
 
-On first launch LinkLoad downloads its engine (yt-dlp, ffmpeg, deno, ~150 MB, one time) into:
+On first launch LinkLoad downloads its engine (yt-dlp, ffmpeg, deno, ~250 MB, one time) into:
 
 - Windows `%APPDATA%\LinkLoad\bin`
 - macOS `~/Library/Application Support/LinkLoad/bin`

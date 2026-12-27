@@ -44,7 +44,7 @@ import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.Space
 
 /**
- * First run: legal notice, default folder, and one-time download of the engine (~150 MB).
+ * First run: legal notice, default folder, and one-time download of the engine (~250 MB).
  */
 @Composable
 fun SetupScreen(
@@ -72,7 +72,7 @@ fun SetupScreen(
                     when (state) {
                         is ToolsState.Installing -> "Getting things ready… This happens only once."
                         is ToolsState.Failed -> "Something went wrong while getting ready."
-                        else -> "LinkLoad needs a few free tools to download and convert videos (about 150 MB, one time)."
+                        else -> "LinkLoad needs a few free tools to download and convert videos (about 250 MB, one time)."
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -168,7 +168,12 @@ private fun ToolRow(tool: app.linkload.core.tools.Tool, p: app.linkload.core.too
             Text(tool.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             if (p != null && !p.done && p.error == null) {
                 Text(
-                    if (p.totalBytes != null) "${Format.bytes(p.bytes)} / ${Format.bytes(p.totalBytes)}" else if (p.bytes > 0) Format.bytes(p.bytes) else "Unpacking…",
+                    when {
+                        p.totalBytes != null -> "${Format.bytes(p.bytes)} / ${Format.bytes(p.totalBytes)}"
+                        p.bytes > 0 -> Format.bytes(p.bytes)
+                        p.fraction == null -> "Unpacking…"
+                        else -> "Waiting…" // tools are downloaded one after another
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
