@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -628,7 +629,8 @@ private fun MediaOptionsPanel(
 
         // extras
         Column {
-            TextButton(onClick = vm::toggleMore) {
+            // moved left by the button's own padding, so its text lines up with the labels above
+            TextButton(onClick = vm::toggleMore, modifier = Modifier.offset(x = -Space.m)) {
                 Text(if (s.showMore) "Fewer options" else "More options")
                 Icon(if (s.showMore) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(18.dp))
             }

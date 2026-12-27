@@ -203,6 +203,18 @@ private fun clampEnd(r: ClipRange, value: Double, duration: Double): ClipRange {
 /** Snap to tenths of a second; dragging finer than that is meaningless for video. */
 private fun round1(v: Double) = (v * 10).roundToInt() / 10.0
 
+/**
+ * Left edges of the start and end handles. They are centered on the cut points, but never overlap: a 30 s clip of a
+ * long video is only a few pixels wide, and both handles have to stay visible and grabbable.
+ */
+internal fun handleLefts(startX: Float, endX: Float, width: Float, handle: Float, gap: Float): Pair<Float, Float> {
+    val step = handle + gap
+    val end = (endX - handle / 2).coerceIn(step.coerceAtMost(width - handle), width - handle)
+    val start = (startX - handle / 2).coerceIn(0f, (width - handle - step).coerceAtLeast(0f))
+    return if (end - start >= step) start to end
+    else (start + step).let { e -> if (e <= width - handle) start to e else (width - handle - step) to (width - handle) }
+}
+
 @Composable
 private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, frames: TimelineFrames?, onChange: (ClipRange) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
@@ -211,6 +223,7 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, fra
     val density = LocalDensity.current
     val handleWidthPx = with(density) { 14.dp.toPx() }
     val hitSlopPx = with(density) { 18.dp.toPx() }
+    val handleGapPx = with(density) { 2.dp.toPx() }
     val latestRange by rememberUpdatedState(range)
     val latestOnChange by rememberUpdatedState(onChange)
     var dragging by remember { mutableStateOf<DragTarget?>(null) }
@@ -269,7 +282,9 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, fra
                     detectDragGestures(
                         onDragStart = { pos ->
                             val r = latestRange
-                            val sx = toX(r.start); val ex = toX(r.end)
+                            // where the handles are drawn, which isn't exactly the cut points on very short clips
+                            val (sl, el) = handleLefts(toX(r.start), toX(r.end), widthPx, handleWidthPx, handleGapPx)
+                            val sx = sl + handleWidthPx / 2; val ex = el + handleWidthPx / 2
                             dragging = when {
                                 abs(pos.x - sx) <= hitSlopPx && abs(pos.x - sx) <= abs(pos.x - ex) -> DragTarget.START
                                 abs(pos.x - ex) <= hitSlopPx -> DragTarget.END
@@ -277,20 +292,21 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, fra
                                 pos.x < sx -> DragTarget.START
                                 else -> DragTarget.END
                             }
-                            grabOffsetSec = toSec(pos.x) - r.start
+                            // keep the distance to the cut point, so grabbing a handle doesn't move it
+                            grabOffsetSec = toSec(pos.x) - (if (dragging == DragTarget.END) r.end else r.start)
                         },
                         onDragEnd = { dragging = null },
                         onDragCancel = { dragging = null },
                         onDrag = { change, _ ->
                             change.consume()
                             val r = latestRange
-                            val sec = toSec(change.position.x)
+                            val sec = change.position.x / widthPx * duration - grabOffsetSec
                             val next = when (dragging) {
                                 DragTarget.START -> clampStart(r, sec, duration)
                                 DragTarget.END -> clampEnd(r, sec, duration)
                                 DragTarget.RANGE -> {
                                     val len = r.length
-                                    val s = (sec - grabOffsetSec).coerceIn(0.0, duration - len)
+                                    val s = sec.coerceIn(0.0, duration - len)
                                     ClipRange(round1(s), round1(s + len).coerceAtMost(duration))
                                 }
                                 null -> r
@@ -321,8 +337,8 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, fra
             // handles
             val hw = handleWidthPx
             val active = dragging
-            for ((x, target) in listOf(sx to DragTarget.START, ex to DragTarget.END)) {
-                val left = (x - hw / 2).coerceIn(0f, size.width - hw)
+            val (startLeft, endLeft) = handleLefts(sx, ex, size.width, hw, handleGapPx)
+            for ((left, target) in listOf(startLeft to DragTarget.START, endLeft to DragTarget.END)) {
                 val grow = if (active == target) 1.5f else 0f
                 drawRoundRect(primary, Offset(left - grow, 0f), Size(hw + grow * 2, size.height), CornerRadius(5.dp.toPx()))
                 val gripH = size.height * 0.36f

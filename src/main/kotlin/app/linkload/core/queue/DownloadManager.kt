@@ -1,5 +1,6 @@
 package app.linkload.core.queue
 
+import app.linkload.core.model.DetectedLink
 import app.linkload.core.model.DownloadJob
 import app.linkload.core.model.DownloadRequest
 import app.linkload.core.model.ErrorKind
@@ -16,6 +17,7 @@ import app.linkload.core.media.MediaProcessor
 import app.linkload.core.media.MediaTypes
 import app.linkload.core.model.Stage
 import app.linkload.core.model.UserError
+import app.linkload.core.model.XPost
 import app.linkload.core.platform.AppDirs
 import app.linkload.core.platform.Os
 import app.linkload.core.process.ProcessEvent
@@ -77,6 +79,8 @@ class DownloadManager(
     private val cookiesFor: (Platform) -> String? = { null },
     /** Google Drive, for "upload after download"; null to disable. */
     private val drive: GoogleDrive? = null,
+    /** Looks up an X post, for its direct video links. */
+    private val fetchXPost: suspend (DetectedLink) -> XPost = x::fetchPost,
 ) {
     private val log = LoggerFactory.getLogger(DownloadManager::class.java)
 
@@ -185,7 +189,7 @@ class DownloadManager(
             val downloadDir = workDir?.resolve("d")?.also { Files.createDirectories(it) }
             val staged = if (downloadDir != null) job.copy(destinationDir = downloadDir) else job
             val downloaded = when (val r = job.request) {
-                is DownloadRequest.YtDlp -> runYtDlp(staged, r)
+                is DownloadRequest.YtDlp -> runWithFallback(staged, r)
                 is DownloadRequest.XImages -> runImages(staged, r)
                 is DownloadRequest.Gallery -> runGallery(staged, r)
                 is DownloadRequest.LocalFiles -> r.files.filter { it.exists() }
@@ -300,6 +304,8 @@ class DownloadManager(
     }
 
     private fun fail(id: String, error: UserError) {
+        // the last error line tells apart cases that share one friendly message
+        log.warn("job {} failed: {}: {}", id, error.kind, error.details?.lineSequence()?.lastOrNull { "ERROR" in it } ?: error.message)
         updateJob(id) {
             val details = error.details ?: it.log.takeLast(200).joinToString("\n")
             it.copy(state = JobState.FAILED, error = error.copy(details = details), speed = null, eta = null, progress = null)
@@ -309,7 +315,37 @@ class DownloadManager(
 
     // ------------------------------------------------------------------ yt-dlp jobs
 
-    private suspend fun runYtDlp(job: DownloadJob, r: DownloadRequest.YtDlp): List<Path> {
+    /**
+     * X sometimes turns yt-dlp away for a while (rate limits, 403) although the post is public. The service behind the
+     * preview also knows the direct address of the video file, so use that before giving up.
+     */
+    private suspend fun runWithFallback(job: DownloadJob, r: DownloadRequest.YtDlp): List<Path> {
+        try {
+            return runYtDlp(job, r)
+        } catch (e: UserFacingException) {
+            if (r.link.platform != Platform.X || e.error.kind in NOT_WORTH_ANOTHER_WAY) throw e
+            log.warn("X download failed ({}), trying the direct video link", e.error.kind)
+            updateJob(job.id) { it.copy(stage = Stage.FETCHING_INFO, progress = null, speed = null, eta = null, subLabel = "Trying another way") }
+            try {
+                val post = fetchXPost(r.link)
+                val videos = (post.videos + post.gifs).ifEmpty { throw e }
+                val files = videos.flatMapIndexed { i, video ->
+                    val name = directFileName(post, r.options.processing.incognito, if (videos.size > 1) i + 1 else null)
+                    runYtDlp(job, r.copy(link = r.link.copy(canonicalUrl = video.url)), name)
+                }
+                updateJob(job.id) { it.copy(subLabel = null) }
+                return files
+            } catch (second: CancellationException) {
+                throw second
+            } catch (second: Exception) {
+                log.warn("direct video link failed too: {}", second.toString())
+                throw e // the first error says more about what's wrong
+            }
+        }
+    }
+
+    /** [template] replaces the filename template from Settings. */
+    private suspend fun runYtDlp(job: DownloadJob, r: DownloadRequest.YtDlp, template: String? = null): List<Path> {
         val paths = tools.paths ?: throw UserFacingException(UserError(ErrorKind.TOOLS_MISSING, ErrorMapper.messageFor(ErrorKind.TOOLS_MISSING)))
         val o = r.options
         val listFile = Files.createTempFile(AppDirs.temp, "files-", ".txt")
@@ -327,7 +363,7 @@ class DownloadManager(
                 tools = paths,
                 outputListFile = listFile.toString(),
                 isWindows = Os.isWindows,
-                filenameTemplate = settings.current.filenameTemplate,
+                filenameTemplate = template ?: settings.current.filenameTemplate,
                 playlistTitle = r.playlistTitle,
                 cookiesFile = cookiesFor(r.link.platform),
             ),
@@ -564,6 +600,15 @@ class DownloadManager(
     }
 
     companion object {
+        private val NOT_WORTH_ANOTHER_WAY = setOf(ErrorKind.DISK, ErrorKind.TOOLS_MISSING, ErrorKind.PRIVATE_OR_REMOVED)
+
+        /** A direct file link carries no title, so the name comes from the post, in the style of yt-dlp's X names. */
+        internal fun directFileName(post: XPost, incognito: Boolean, number: Int?): String {
+            val text = post.displayText.lineSequence().firstOrNull().orEmpty().take(100).ifBlank { "video" }
+            val base = FileNames.sanitize("${post.authorName} - $text") + (number?.let { " #$it" } ?: "") + (if (incognito) "" else " [${post.id}]")
+            return base.replace("%", "%%") + ".%(ext)s"
+        }
+
         fun formatLabel(r: DownloadRequest, processing: Processing = r.processing): String =
             listOfNotNull(baseLabel(r), processing.label).joinToString(" · ")
 

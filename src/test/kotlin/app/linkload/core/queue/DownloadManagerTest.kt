@@ -58,7 +58,7 @@ class DownloadManagerTest {
 
     private fun link(url: String) = (LinkDetector.detect(url) as DetectionResult.Success).link
 
-    private fun <T> withManager(engine: String, block: suspend (DownloadManager, Path) -> T): T? {
+    private fun <T> withManager(engine: String, post: app.linkload.core.model.XPost? = null, block: suspend (DownloadManager, Path) -> T): T? {
         if (isWindows) return null
         val root = Files.createTempDirectory("ll-test")
         val bin = root.resolve("bin")
@@ -68,7 +68,8 @@ class DownloadManagerTest {
             runBlocking {
                 val tools = ToolManager(binDir = bin)
                 assertIs<ToolsState.Ready>(tools.check())
-                val m = DownloadManager(tools, XService(), SettingsRepo(root.resolve("s.json")), HistoryRepo(root.resolve("h.json")), scope)
+                val m = DownloadManager(tools, XService(), SettingsRepo(root.resolve("s.json")), HistoryRepo(root.resolve("h.json")), scope,
+                    fetchXPost = { post ?: error("offline") })
                 block(m, root.resolve("out"))
             }
         } finally {
@@ -119,6 +120,45 @@ class DownloadManagerTest {
             assertEquals(ErrorKind.PRIVATE_OR_REMOVED, j.error?.kind)
             assertTrue(j.error?.details?.contains("Private video") == true)
         }
+    }
+
+    private val xPost = app.linkload.core.model.XPost("99", "https://x.com/a/status/99", "100% real https://t.co/abc", "Ann", "a", null, false, null, null, null, null, null,
+        listOf(app.linkload.core.model.XMedia(app.linkload.core.model.XMediaType.VIDEO, "https://video.twimg.com/v/a.mp4", null, null, null)))
+
+    /** Refuses x.com links; "downloads" direct ones, named by the output template. */
+    private val xRefuses = """
+        |case "${'$'}{@: -1}" in *twimg*) ;; *) echo "ERROR: [twitter] 99: HTTP Error 403: Forbidden" >&2; exit 1;; esac
+        |for a in "${'$'}@"; do [ "${'$'}P2" = "-o" ] && NAME="${'$'}a"; P2="${'$'}a"; done
+        |NAME="${'$'}{NAME//%%/%}"; NAME="${'$'}{NAME/\%(ext)s/mp4}"
+        |mkdir -p "${'$'}DIR"; echo data > "${'$'}DIR/${'$'}NAME"; echo "${'$'}DIR/${'$'}NAME" >> "${'$'}LIST"
+        """.trimMargin()
+
+    @Test fun xFallsBackToTheDirectVideoLink() {
+        withManager(xRefuses, xPost) { m, out ->
+            val j = m.awaitState(m.enqueue(DownloadRequest.YtDlp(link("https://x.com/a/status/99"), "V", null, MediaOptions()), out), JobState.COMPLETED, JobState.FAILED)
+            assertEquals(JobState.COMPLETED, j.state, j.error?.toString())
+            assertEquals("Ann - 100% real [99].mp4", j.outputFiles.single().fileName.toString())
+        }
+    }
+
+    @Test fun xKeepsTheFirstErrorWhenTheFallbackFailsToo() {
+        withManager(xRefuses, post = null) { m, out ->
+            val j = m.awaitState(m.enqueue(DownloadRequest.YtDlp(link("https://x.com/a/status/99"), "V", null, MediaOptions()), out), JobState.COMPLETED, JobState.FAILED)
+            assertEquals(ErrorKind.RATE_LIMITED, j.error?.kind)
+            assertTrue("refused" in j.error!!.message)
+        }
+    }
+
+    @Test fun otherSitesHaveNoFallback() {
+        withManager(xRefuses, xPost) { m, out ->
+            val j = m.awaitState(m.enqueue(DownloadRequest.YtDlp(link("https://youtu.be/dQw4w9WgXcQ"), "V", null, MediaOptions()), out), JobState.COMPLETED, JobState.FAILED)
+            assertEquals(JobState.FAILED, j.state)
+        }
+    }
+
+    @Test fun incognitoFallbackNamesHaveNoId() {
+        assertEquals("Ann - 100%% real.%(ext)s", DownloadManager.directFileName(xPost, incognito = true, number = null))
+        assertEquals("Ann - 100%% real #2 [99].%(ext)s", DownloadManager.directFileName(xPost, incognito = false, number = 2))
     }
 
     @Test fun cancelKillsProcessAndCleansUp() {

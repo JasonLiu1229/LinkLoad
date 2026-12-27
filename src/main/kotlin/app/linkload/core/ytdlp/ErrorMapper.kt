@@ -54,7 +54,9 @@ object ErrorMapper {
         ErrorKind.PRIVATE_OR_REMOVED -> "This video is private or was removed."
         ErrorKind.NEEDS_ACCOUNT -> "This needs you to be signed in. Pick your browser under Settings → Sign-in (Firefox works best), then retry."
         ErrorKind.GEO_BLOCKED -> "This video isn't available in your region."
-        ErrorKind.RATE_LIMITED -> "The site is slowing us down. Try again in a few minutes, or update the engine in Settings."
+        ErrorKind.RATE_LIMITED ->
+            if ("http error 403" in raw.lowercase()) "The site refused this download. Try again in a few minutes, or update the engine in Settings."
+            else "The site is slowing us down. Try again in a few minutes, or update the engine in Settings."
         ErrorKind.LIVE_NOT_STARTED -> "This stream isn't live right now."
         ErrorKind.DISK -> "Couldn't save to this folder. Pick another location."
         ErrorKind.TOOLS_MISSING -> "Download engine missing."

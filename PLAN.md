@@ -468,8 +468,12 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - The clipboard suggestion goes away once that link is in the field. A failed download only pops up when you aren't on Downloads.
 - One column: Clip and pickers directly under the preview, then all choices.
 - Second round (Settings, Accounts, Library list): `Modifier.clickableRow` for every switch row (rounded hover, 48 dp), chips without the hover shadow, buttons inside the paste field use the normal cursor, list rows show the full format label, Settings cards have the same border as other cards, post text without X's own media link.
-- Still to review: Setup, dialogs, and the clip editor when it's on.
-- After that: some X videos fail with "The site is slowing us down".
+- Still to review: Setup and dialogs.
+- Clip editor reviewed: on short clips of long videos the two handles covered each other; now they stay side by side.
+
+### 2026-12-27 — X downloads
+- X now and then refuses yt-dlp for a while (403/429), then works again. When that happens the job uses the direct video link from FxTwitter (`runWithFallback`), still through yt-dlp so format, shrinking and Incognito work the same. The quality cap can't be applied to a direct link.
+- The log now has the original error line of every failed job, and 403 has its own message.
 
 **To do next**
 1. `./gradlew run` on Windows/macOS/Linux and fix compile errors from Compose/FileKit API drift, if any.
