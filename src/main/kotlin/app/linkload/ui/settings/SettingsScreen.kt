@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -41,7 +40,10 @@ import app.linkload.core.ytdlp.YtDlpCommandBuilder
 import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.DropdownSelector
 import app.linkload.ui.components.ProcessingOptions
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.Mono
+import app.linkload.ui.theme.PageWidth
+import app.linkload.ui.theme.Space
 
 data class EngineInfo(val ytDlp: String?, val ffmpeg: String?, val deno: String?, val usingSystem: Boolean, val galleryDl: String? = null)
 
@@ -60,10 +62,10 @@ fun SettingsScreen(
     onCheckAppUpdate: () -> Unit,
     checkingAppUpdate: Boolean,
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp)) {
-        Column(Modifier.widthIn(max = 760.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.xxl, vertical = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = PageWidth).fillMaxWidth()) {
             Text("Settings", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.xl))
 
             Section("Appearance") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +80,7 @@ fun SettingsScreen(
                         Label("Default download folder")
                         Text(settings.downloadDir ?: defaultFolder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    OutlinedButton(onClick = onPickFolder, shape = RoundedCornerShape(12.dp)) { Text("Change…") }
+                    OutlinedButton(onClick = onPickFolder, shape = Corner.medium) { Text("Change…") }
                 }
                 Divider()
                 SwitchRow("Ask where to save every time", settings.askWhereToSave) { v -> onChange { it.copy(askWhereToSave = v) } }
@@ -123,7 +125,7 @@ fun SettingsScreen(
 
             Section("File size and Incognito") {
                 Text("Used for every new download. You can change it per download on the Home screen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 ProcessingOptions(settings.processing, { p -> onChange { it.copy(processing = p) } })
             }
 
@@ -146,7 +148,7 @@ fun SettingsScreen(
                 Divider()
                 var template by remember(settings.filenameTemplate) { mutableStateOf(settings.filenameTemplate) }
                 Label("Filename template (advanced)")
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = template, onValueChange = { template = it }, singleLine = true,
@@ -155,7 +157,7 @@ fun SettingsScreen(
                         supportingText = { Text("yt-dlp output template. Must contain %(ext)s.") },
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.s))
                     TextButton(onClick = { onChange { it.copy(filenameTemplate = template) } }, enabled = template.contains("%(ext)s") && template != settings.filenameTemplate) { Text("Save") }
                     TextButton(onClick = { template = YtDlpCommandBuilder.DEFAULT_TEMPLATE; onChange { it.copy(filenameTemplate = YtDlpCommandBuilder.DEFAULT_TEMPLATE) } }) { Text("Reset") }
                 }
@@ -170,13 +172,13 @@ fun SettingsScreen(
                     EngineRow("Deno", engine.deno)
                     EngineRow("gallery-dl", engine.galleryDl)
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = onUpdateEngine, enabled = !updating, shape = RoundedCornerShape(12.dp)) {
-                        if (updating) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                Spacer(Modifier.height(Space.s))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onUpdateEngine, enabled = !updating, shape = Corner.medium) {
+                        if (updating) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(Space.s)) }
                         Text("Update now")
                     }
-                    OutlinedButton(onClick = onRepairEngine, shape = RoundedCornerShape(12.dp)) { Text("Repair") }
+                    OutlinedButton(onClick = onRepairEngine, shape = Corner.medium) { Text("Repair") }
                 }
                 Divider()
                 SwitchRow("Check for engine updates on launch", settings.autoUpdateEngine, "Sites change often; yt-dlp is updated at most once a day.") { v ->
@@ -190,19 +192,19 @@ fun SettingsScreen(
             Section("About") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("LinkLoad ${app.linkload.core.update.AppInfo.version}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    OutlinedButton(onClick = onCheckAppUpdate, enabled = !checkingAppUpdate, shape = RoundedCornerShape(12.dp)) {
-                        if (checkingAppUpdate) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                    OutlinedButton(onClick = onCheckAppUpdate, enabled = !checkingAppUpdate, shape = Corner.medium) {
+                        if (checkingAppUpdate) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(Space.s)) }
                         Text("Check for updates")
                     }
                 }
                 SwitchRow("Check for new versions on launch", settings.autoCheckAppUpdates) { v -> onChange { it.copy(autoCheckAppUpdates = v) } }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Space.xs))
                 Text(
                     "Only download content you own or have permission to download. Respect each platform's Terms of Service and copyright.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.s))
                 Row {
                     TextButton(onClick = onOpenLogs) { Text("Open logs folder") }
                     TextButton(onClick = onShowLicenses) { Text("Third-party licenses") }
@@ -214,34 +216,34 @@ fun SettingsScreen(
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp, top = 8.dp))
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) { content() }
+    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = Space.s, top = Space.s))
+    Surface(shape = Corner.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Space.l)) { content() }
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(Space.xl))
 }
 
 @Composable
 private fun Label(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyLarge, modifier = modifier)
 
 @Composable
-private fun Divider() = HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+private fun Divider() = HorizontalDivider(Modifier.padding(vertical = Space.s), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Switch(checked, onChange)
     }
 }
 
 @Composable
 private fun EngineRow(name: String, version: String?) {
-    Row(Modifier.padding(vertical = 3.dp)) {
+    Row(Modifier.padding(vertical = Space.xs)) {
         Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
         Text(version ?: "not found", style = MaterialTheme.typography.bodyMedium, fontFamily = Mono,
             color = if (version == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
@@ -92,16 +91,18 @@ import app.linkload.ui.settings.SettingsScreen
 import app.linkload.ui.setup.SetupScreen
 import app.linkload.ui.theme.AppIcons
 import app.linkload.ui.theme.AppTheme
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.Mono
+import app.linkload.ui.theme.Space
 import app.linkload.ui.theme.isDark
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.datatransfer.DataFlavor
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class Screen(val label: String) { HOME("Home"), DOWNLOADS("Downloads"), LIBRARY("Library"), ACCOUNTS("Accounts"), SETTINGS("Settings") }
 
@@ -430,7 +431,7 @@ private fun MainLayout(
         NavigationRail(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             header = {
-                Image(appIcon, "LinkLoad", Modifier.padding(top = 12.dp, bottom = 16.dp).size(40.dp).clip(RoundedCornerShape(10.dp)))
+                Image(appIcon, "LinkLoad", Modifier.padding(top = Space.m, bottom = Space.l).size(40.dp).clip(Corner.small))
             },
         ) {
             Screen.entries.forEach { s ->
@@ -458,9 +459,9 @@ private fun MainLayout(
                 ThemeMode.LIGHT -> Triple(AppIcons.LightMode, ThemeMode.DARK, "Theme: Light (click for Dark)")
                 ThemeMode.DARK -> Triple(AppIcons.DarkMode, ThemeMode.SYSTEM, "Theme: Dark (click for System)")
             }
-            app.linkload.ui.components.TipIconButton(nextIcon, tip, { container.settings.update { it.copy(theme = nextTheme) } }, modifier = Modifier.padding(bottom = 16.dp))
+            app.linkload.ui.components.TipIconButton(nextIcon, tip, { container.settings.update { it.copy(theme = nextTheme) } }, modifier = Modifier.padding(bottom = Space.l))
         }
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
         AnimatedContent(controller.screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen", modifier = Modifier.fillMaxSize()) { screen ->
             when (screen) {
@@ -611,20 +612,20 @@ private fun DetailsView(job: DownloadJob, onCopy: (String) -> Unit, onClose: () 
         appendLine()
         append(job.error?.details ?: job.log.joinToString("\n"))
     }
-    Column(Modifier.widthIn(max = 860.dp).padding(24.dp)) {
+    Column(Modifier.widthIn(max = 860.dp).padding(Space.xl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Details", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             TextButton(onClick = { onCopy(text) }) { Text("Copy") }
             app.linkload.ui.components.TipIconButton(AppIcons.Close, "Close", onClose)
         }
-        Spacer(Modifier.height(12.dp))
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Spacer(Modifier.height(Space.m))
+        Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
             SelectionContainer {
                 Text(
                     text,
                     fontFamily = Mono,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth().height(460.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(460.dp).verticalScroll(rememberScrollState()).padding(Space.m),
                 )
             }
         }
@@ -636,12 +637,12 @@ private fun LicensesView(onClose: () -> Unit) {
     val text = remember {
         object {}.javaClass.getResourceAsStream("/THIRD_PARTY_NOTICES.md")?.use { it.readBytes().decodeToString() } ?: "See THIRD_PARTY_NOTICES.md"
     }
-    Column(Modifier.widthIn(max = 760.dp).padding(24.dp)) {
+    Column(Modifier.widthIn(max = 760.dp).padding(Space.xl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Third-party licenses", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             app.linkload.ui.components.TipIconButton(AppIcons.Close, "Close", onClose)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Space.m))
         SelectionContainer {
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.height(480.dp).verticalScroll(rememberScrollState()))
         }
@@ -656,26 +657,26 @@ private fun UpdateView(release: AppRelease, container: AppContainer, onExit: () 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val installer = release.installer
-    Column(Modifier.widthIn(min = 460.dp, max = 640.dp).padding(24.dp)) {
+    Column(Modifier.widthIn(min = 460.dp, max = 640.dp).padding(Space.xl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("LinkLoad ${release.version} is available", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             app.linkload.ui.components.TipIconButton(AppIcons.Close, "Close", onClose)
         }
         Text("You have ${AppInfo.version}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (release.notes.isNotBlank()) {
-            Spacer(Modifier.height(12.dp))
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Text(release.notes, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().height(200.dp).verticalScroll(rememberScrollState()).padding(12.dp))
+            Spacer(Modifier.height(Space.m))
+            Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Text(release.notes, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().height(200.dp).verticalScroll(rememberScrollState()).padding(Space.m))
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
         if (busy) {
             val p = progress
             if (p == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             else androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(8.dp)) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(Space.s)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { OsIntegration.openUrl(release.pageUrl) }) { Text("Release page") }
             Spacer(Modifier.weight(1f))
@@ -699,10 +700,10 @@ private fun UpdateView(release: AppRelease, container: AppContainer, onExit: () 
                             }
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corner.medium,
                 ) { Text("Download & install") }
             } else {
-                androidx.compose.material3.Button(onClick = { OsIntegration.openUrl(installer?.url ?: release.pageUrl); onClose() }, shape = RoundedCornerShape(12.dp)) {
+                androidx.compose.material3.Button(onClick = { OsIntegration.openUrl(installer?.url ?: release.pageUrl); onClose() }, shape = Corner.medium) {
                     Text("Download")
                 }
             }

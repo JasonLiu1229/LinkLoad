@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -39,7 +38,10 @@ import androidx.compose.ui.unit.dp
 import app.linkload.core.tools.Tool
 import app.linkload.core.tools.ToolsState
 import app.linkload.core.util.Format
+import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Corner
+import app.linkload.ui.theme.Space
 
 /**
  * First run: legal notice, default folder, and one-time download of the engine (~150 MB).
@@ -57,15 +59,15 @@ fun SetupScreen(
 ) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = Corner.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.padding(32.dp).widthIn(max = 620.dp).fillMaxWidth(),
+            modifier = Modifier.padding(Space.xxl).widthIn(max = 620.dp).fillMaxWidth(),
         ) {
-            Column(Modifier.padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(appIcon, null, Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)))
-                Spacer(Modifier.height(18.dp))
+            Column(Modifier.padding(Space.xxl), horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(appIcon, null, Modifier.size(84.dp).clip(Corner.large))
+                Spacer(Modifier.height(Space.l))
                 Text("Welcome to LinkLoad", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Text(
                     when (state) {
                         is ToolsState.Installing -> "Getting things ready… This happens only once."
@@ -76,7 +78,7 @@ fun SetupScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Space.xl))
 
                 // tools
                 val tools = when (state) {
@@ -85,7 +87,7 @@ fun SetupScreen(
                     is ToolsState.Failed -> state.missing
                     else -> Tool.entries.filter { it != Tool.GALLERY_DL }
                 }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                     tools.forEach { tool ->
                         val p = (state as? ToolsState.Installing)?.progress?.get(tool)
                         ToolRow(tool, p)
@@ -93,16 +95,16 @@ fun SetupScreen(
                 }
 
                 if (state is ToolsState.Failed) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Space.l))
                     Text(state.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Space.xl))
                 // folder
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = Space.l, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.Folder, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(Space.m))
                         Column(Modifier.weight(1f)) {
                             Text("Save downloads to", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(folder, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -111,7 +113,7 @@ fun SetupScreen(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Space.l))
                 // legal notice
                 Row(verticalAlignment = Alignment.Top) {
                     Checkbox(noticeAccepted, onAcceptNotice)
@@ -119,23 +121,23 @@ fun SetupScreen(
                         "I'll only download content I own or have permission to download, and respect each platform's Terms of Service and copyright.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
+                        modifier = Modifier.padding(top = Space.m),
                     )
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Space.xl))
                 val installing = state is ToolsState.Installing
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onUseSystem, enabled = !installing) { Text("Use tools from my PATH") }
                     Button(
                         onClick = onInstall,
                         enabled = noticeAccepted && !installing && state !is ToolsState.Checking,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = Corner.medium,
                         modifier = Modifier.height(48.dp),
                     ) {
                         if (installing) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(Space.m))
                             Text("Downloading…")
                         } else {
                             Text(if (state is ToolsState.Failed) "Try again" else "Get started")
@@ -157,12 +159,12 @@ private fun ToolRow(tool: app.linkload.core.tools.Tool, p: app.linkload.core.too
                 else -> AppIcons.Download
             }
             val tint = when {
-                p?.done == true -> Color(0xFF2E9E6A)
+                p?.done == true -> AppColors.status.success
                 p?.error != null -> MaterialTheme.colorScheme.error
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(Space.m))
             Text(tool.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             if (p != null && !p.done && p.error == null) {
                 Text(
@@ -173,15 +175,15 @@ private fun ToolRow(tool: app.linkload.core.tools.Tool, p: app.linkload.core.too
             }
         }
         if (p != null && !p.done && p.error == null) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.s))
             val f = p.fraction
             if (f == null) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)))
+                LinearProgressIndicator(Modifier.fillMaxWidth().height(5.dp).clip(Corner.pill))
             } else {
                 val anim by animateFloatAsState(f, label = "tool")
-                LinearProgressIndicator(progress = { anim }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)))
+                LinearProgressIndicator(progress = { anim }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(Corner.pill))
             }
         }
-        p?.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 30.dp, top = 2.dp)) }
+        p?.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = Space.xxl, top = Space.xs)) }
     }
 }

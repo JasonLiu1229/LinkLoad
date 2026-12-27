@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
@@ -70,7 +69,9 @@ import androidx.compose.ui.window.Popup
 import app.linkload.core.model.ClipRange
 import app.linkload.core.util.Format
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.Mono
+import app.linkload.ui.theme.Space
 import java.awt.Cursor
 import kotlin.math.abs
 import kotlin.math.max
@@ -106,13 +107,13 @@ fun ClipEditor(
     val enabled = range != null
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(Space.l)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(AppIcons.Cut, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.m))
                 Column(Modifier.weight(1f)) {
                     Text("Clip", style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -133,12 +134,12 @@ fun ClipEditor(
             AnimatedVisibility(visible = enabled, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 val r = range ?: defaultRange(durationSeconds, initialStart)
                 Column {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Space.l))
                     Timeline(durationSeconds, r, thumbnail, frames) { onRangeChange(it) }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(Space.s))
                     TimeTicks(durationSeconds)
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Spacer(Modifier.height(Space.m))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                         TimeField("Start", r.start, Modifier.weight(1f),
                             onNudge = { d -> onRangeChange(clampStart(r, r.start + d, durationSeconds)) },
                         ) { v -> onRangeChange(clampStart(r, v, durationSeconds)) }
@@ -150,7 +151,7 @@ fun ClipEditor(
                             Text(Format.clipTime(r.length), style = MaterialTheme.typography.titleMedium, fontFamily = Mono)
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Space.s))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = preciseCuts, onCheckedChange = onPreciseCutsChange)
                         Column(Modifier.weight(1f)) {
@@ -165,7 +166,7 @@ fun ClipEditor(
                         if (url != null) {
                             TextButton(onClick = { onOpenUrl(url) }) {
                                 Icon(AppIcons.OpenInNew, null, Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(Space.s))
                                 Text("Preview start in browser")
                             }
                         }
@@ -215,7 +216,7 @@ private fun Timeline(duration: Double, range: ClipRange, thumbnail: String?, fra
 
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(64.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corner.medium)
             .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))),
     ) {
         val widthPx = constraints.maxWidth.toFloat()
@@ -375,10 +376,10 @@ private fun FramePreview(time: Double, anchorX: Float, trackWidthPx: Float, fram
     val x = (anchorX - wPx / 2).coerceIn(0f, max(0f, trackWidthPx - wPx)).roundToInt()
 
     Popup(alignment = Alignment.TopStart, offset = IntOffset(x, -totalHPx.roundToInt())) {
-        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
-            Column(Modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(shape = Corner.small, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
+            Column(Modifier.padding(Space.xs), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (frames != null) {
-                    Box(Modifier.size(wDp, hDp).clip(RoundedCornerShape(7.dp)).background(Color.Black)) {
+                    Box(Modifier.size(wDp, hDp).clip(Corner.small).background(Color.Black)) {
                         if (frame != null) {
                             Canvas(Modifier.fillMaxSize()) {
                                 drawFrameCropped(frame, IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()))
@@ -390,7 +391,7 @@ private fun FramePreview(time: Double, anchorX: Float, trackWidthPx: Float, fram
                 }
                 Text(
                     (if (frames?.isCoarse == true) "≈ " else "") + Format.clipTime(time),
-                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    Modifier.padding(horizontal = Space.s, vertical = Space.xs),
                     style = MaterialTheme.typography.labelMedium,
                     fontFamily = Mono,
                     color = MaterialTheme.colorScheme.inverseOnSurface,

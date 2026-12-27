@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,13 +56,16 @@ import app.linkload.ui.components.ChoiceChips
 import app.linkload.ui.components.SectionLabel
 import app.linkload.ui.components.TipIconButton
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.LocalIsDark
 import app.linkload.ui.theme.Mono
 import app.linkload.ui.theme.PlatformColors
-import kotlinx.coroutines.launch
+import app.linkload.ui.theme.PageWidth
+import app.linkload.ui.theme.Space
 import java.awt.FileDialog
 import java.awt.Frame
 import java.nio.file.Path
+import kotlinx.coroutines.launch
 
 /** Why each site might need a sign-in (shown on its card). */
 private val WHY = mapOf(
@@ -90,20 +92,20 @@ fun AccountsScreen(
     val driveToken by drive.token.collectAsState()
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp)) {
-        Column(Modifier.widthIn(max = 820.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.xxl, vertical = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = PageWidth).fillMaxWidth()) {
             Text("Accounts", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.s))
             Text(
                 "Connect the sites that need you signed in. LinkLoad never sees your password: it reuses the session your browser " +
                     "already has and keeps only that site's cookies, privately on this computer.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.xl))
             SectionLabel("Websites")
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(Space.s))
+            Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
                 ORDER.forEach { p ->
                     SiteCard(
                         platform = p,
@@ -114,9 +116,9 @@ fun AccountsScreen(
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(Space.xl))
             SectionLabel("Cloud storage")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             DriveCard(
                 email = driveToken?.email,
                 connected = driveToken != null,
@@ -147,11 +149,11 @@ fun AccountsScreen(
 @Composable
 private fun CardSurface(content: @Composable () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth(),
-    ) { Box(Modifier.padding(16.dp)) { content() } }
+    ) { Box(Modifier.padding(Space.l)) { content() } }
 }
 
 @Composable
@@ -163,11 +165,11 @@ private fun SiteCard(platform: Platform, info: AccountInfo?, onConnect: () -> Un
         ) {
             Box(Modifier.size(14.dp).clip(CircleShape).background(PlatformColors.of(platform, LocalIsDark.current)))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(platform.displayName, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.s))
                 StatusPill(info != null)
             }
             Text(WHY[platform].orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,9 +184,9 @@ private fun SiteCard(platform: Platform, info: AccountInfo?, onConnect: () -> Un
         }
         if (info != null) {
             TextButton(onClick = onDisconnect) { Text("Disconnect") }
-            OutlinedButton(onClick = onConnect, shape = RoundedCornerShape(12.dp)) { Text("Reconnect") }
+            OutlinedButton(onClick = onConnect, shape = Corner.medium) { Text("Reconnect") }
         } else {
-            Button(onClick = onConnect, shape = RoundedCornerShape(12.dp)) { Text("Connect") }
+            Button(onClick = onConnect, shape = Corner.medium) { Text("Connect") }
         }
     }
 }
@@ -192,14 +194,14 @@ private fun SiteCard(platform: Platform, info: AccountInfo?, onConnect: () -> Un
 @Composable
 private fun StatusPill(connected: Boolean) {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = Corner.pill,
         color = if (connected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Text(
             if (connected) "Connected" else "Not connected",
             style = MaterialTheme.typography.labelSmall,
             color = if (connected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
         )
     }
 }
@@ -224,11 +226,11 @@ private fun DriveCard(
             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
                 Icon(AppIcons.Cloud, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(22.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(Space.m))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Google Drive", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.s))
                     StatusPill(connected)
                 }
                 Text(
@@ -239,30 +241,30 @@ private fun DriveCard(
                 )
             }
             if (connected) TextButton(onClick = onDisconnect) { Text("Disconnect") }
-            else Button(onClick = onConnect, enabled = configured, shape = RoundedCornerShape(12.dp)) { Text("Connect") }
+            else Button(onClick = onConnect, enabled = configured, shape = Corner.medium) { Text("Connect") }
         }
 
         if (connected) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Upload every download automatically", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Switch(settings.driveAutoUpload, { v -> onChangeSettings { it.copy(driveAutoUpload = v) } })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(folder, { folder = it }, label = { Text("Drive folder") }, singleLine = true, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.s))
                 TextButton(onClick = { onChangeSettings { it.copy(driveFolder = folder.trim().ifBlank { "LinkLoad" }) } }, enabled = folder != settings.driveFolder) { Text("Save") }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         TextButton(onClick = { showSetup = !showSetup }) {
             Text(if (showSetup) "Hide Google setup" else if (configured) "Google setup" else "Set up Google access (one time)")
         }
         AnimatedVisibility(showSetup) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(
                     "Google requires each app to have its own access key. It's free and takes about 5 minutes:\n" +
                         "1. Open Google Cloud Console and create a project.\n" +
@@ -273,7 +275,7 @@ private fun DriveCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(onClick = { onOpenUrl("https://console.cloud.google.com/apis/credentials") }) {
-                    Icon(AppIcons.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Open Google Cloud Console")
+                    Icon(AppIcons.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(Space.s)); Text("Open Google Cloud Console")
                 }
                 OutlinedTextField(clientId, { clientId = it.trim() }, label = { Text("Client ID") }, singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono), modifier = Modifier.fillMaxWidth())
@@ -283,7 +285,7 @@ private fun DriveCard(
                     Button(
                         onClick = { onChangeSettings { it.copy(driveClientId = clientId, driveClientSecret = secret) } },
                         enabled = clientId.isNotBlank() && secret.isNotBlank() && (clientId != settings.driveClientId || secret != settings.driveClientSecret),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = Corner.medium,
                     ) { Text("Save keys") }
                 }
             }
@@ -324,23 +326,23 @@ fun ConnectSiteDialog(
         }
     }
 
-    Column(Modifier.widthIn(min = 480.dp, max = 560.dp).padding(24.dp)) {
+    Column(Modifier.widthIn(min = 480.dp, max = 560.dp).padding(Space.xl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Connect ${platform.displayName}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             TipIconButton(AppIcons.Close, "Close", onClose)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Step(1, "Sign in to ${platform.displayName} in your browser") {
-            OutlinedButton(onClick = { onOpenUrl(auth.loginUrl) }, shape = RoundedCornerShape(12.dp)) {
-                Icon(AppIcons.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Open ${auth.domains.first()}")
+            OutlinedButton(onClick = { onOpenUrl(auth.loginUrl) }, shape = Corner.medium) {
+                Icon(AppIcons.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(Space.s)); Text("Open ${auth.domains.first()}")
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
         Step(2, "Pick the browser you signed in with") {
             ChoiceChips(browsers, browser, { it.replaceFirstChar(Char::uppercase) + if (it == "firefox") " (recommended)" else "" }, { browser = it })
             if (Os.isWindows && browser != "firefox") {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Text(
                     "Chrome-based browsers protect their sign-in data on Windows, so this may fail. Closing the browser first can help; Firefox works best.",
                     style = MaterialTheme.typography.bodySmall,
@@ -348,25 +350,25 @@ fun ConnectSiteDialog(
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { run { accounts.connectFromBrowser(platform, browser) } }, enabled = !busy, shape = RoundedCornerShape(12.dp), modifier = Modifier.height(44.dp)) {
-                if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(8.dp)) }
+            Button(onClick = { run { accounts.connectFromBrowser(platform, browser) } }, enabled = !busy, shape = Corner.medium, modifier = Modifier.height(44.dp)) {
+                if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(Space.s)) }
                 Text("Connect")
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.m))
             TextButton(
                 onClick = { chooseCookiesFile()?.let { f -> run { accounts.importCookiesFile(platform, f) } } },
                 enabled = !busy,
             ) { Text("Or import a cookies.txt file…") }
         }
         error?.let {
-            Spacer(Modifier.height(12.dp))
-            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.errorContainer) {
-                Text(it, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+            Spacer(Modifier.height(Space.m))
+            Surface(shape = Corner.small, color = MaterialTheme.colorScheme.errorContainer) {
+                Text(it, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(Space.m))
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Space.m))
         Text(
             "Only ${platform.displayName}'s cookies are kept, in a private file on this computer. Disconnect any time.",
             style = MaterialTheme.typography.bodySmall,
@@ -381,10 +383,10 @@ private fun Step(n: Int, title: String, content: @Composable () -> Unit) {
         Box(Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Text("$n", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             content()
         }
     }

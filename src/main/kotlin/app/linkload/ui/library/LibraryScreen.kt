@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -53,11 +52,14 @@ import app.linkload.ui.components.LocalImage
 import app.linkload.ui.components.NetImage
 import app.linkload.ui.components.PlatformBadge
 import app.linkload.ui.components.TipIconButton
+import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.linkload.ui.theme.Corner
+import app.linkload.ui.theme.Space
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val IMAGE_EXT = setOf("jpg", "jpeg", "png", "webp", "gif")
 private val AUDIO_EXT = setOf("mp3", "m4a", "opus", "wav", "ogg", "flac", "aac")
@@ -95,12 +97,12 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
             (query.isBlank() || e.title.contains(query, ignoreCase = true) || e.formatLabel.contains(query, ignoreCase = true))
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.xl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Library", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             if (entries.isNotEmpty()) {
                 Text("${entries.size} items · ${Format.bytes(entries.sumOf { it.sizeBytes })}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(Space.m))
                 TipIconButton(AppIcons.Grid, "Grid view", { actions.setView(LibraryView.GRID) },
                     tint = if (view == LibraryView.GRID) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 TipIconButton(AppIcons.List, "List view", { actions.setView(LibraryView.LIST) },
@@ -111,27 +113,27 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
             EmptyState(AppIcons.Library, "Your downloads will show up here", "Everything you save with LinkLoad is listed here so you can open, find or delete it later.",
                 action = { androidx.compose.material3.Button(onClick = onGoHome) { Text("Download something") } })
         } else {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     placeholder = { Text("Search your library") },
                     leadingIcon = { Icon(AppIcons.Search, null) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corner.medium,
                     modifier = Modifier.width(320.dp),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(Space.m))
                 (listOf<Platform?>(null) + Platform.entries).forEach { p ->
-                    FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text(p?.displayName ?: "All") }, modifier = Modifier.padding(end = 8.dp))
+                    FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text(p?.displayName ?: "All") }, modifier = Modifier.padding(end = Space.s))
                 }
             }
 
             // selection action bar
             if (selected.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 val sel = entries.filter { it.id in selected }
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                         Text("${selected.size} selected", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         TextButton(onClick = { sel.flatMap { it.files }.firstOrNull()?.let { actions.reveal(Path.of(it)) } }) { Text("Show in folder") }
                         TextButton(onClick = { actions.copyPaths(sel.flatMap { e -> e.files.map { Path.of(it) } }) }) { Text("Copy paths") }
@@ -141,7 +143,7 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
 
             if (filtered.isEmpty()) {
                 EmptyState(AppIcons.Search, "No matches", "Try a different search or filter.")
@@ -151,13 +153,13 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
                     if (selected.isNotEmpty()) toggle(e) else e.files.firstOrNull()?.let { actions.open(Path.of(it)) }
                 }
                 if (view == LibraryView.GRID) {
-                    LazyVerticalGrid(GridCells.Adaptive(220.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyVerticalGrid(GridCells.Adaptive(220.dp), horizontalArrangement = Arrangement.spacedBy(Space.l), verticalArrangement = Arrangement.spacedBy(Space.l)) {
                         items(filtered, key = { it.id }) { e ->
                             GridItem(e, e.id in selected, e.id in missing, selected.isNotEmpty(), { primary(e) }, { toggle(e) }, actions) { confirmDelete = listOf(e) }
                         }
                     }
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         items(filtered, key = { it.id }) { e ->
                             ListItem(e, e.id in selected, e.id in missing, { primary(e) }, { toggle(e) }, actions) { confirmDelete = listOf(e) }
                         }
@@ -192,7 +194,7 @@ fun LibraryScreen(entries: List<HistoryEntry>, view: LibraryView, actions: Libra
 private fun Thumb(e: HistoryEntry, modifier: Modifier) {
     val first = e.files.firstOrNull()?.let { Path.of(it) }
     val ext = first?.fileName?.toString()?.substringAfterLast('.', "")?.lowercase().orEmpty()
-    Box(modifier.clip(RoundedCornerShape(10.dp))) {
+    Box(modifier.clip(Corner.small)) {
         when {
             ext in IMAGE_EXT && first != null && Files.exists(first) -> LocalImage(first, Modifier.fillMaxSize())
             e.thumbnail != null -> NetImage(e.thumbnail, Modifier.fillMaxSize())
@@ -202,13 +204,13 @@ private fun Thumb(e: HistoryEntry, modifier: Modifier) {
             }
         }
         if (ext in AUDIO_EXT) {
-            Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(6.dp), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)) {
-                Icon(AppIcons.Music, null, Modifier.padding(3.dp).size(14.dp), tint = Color.White)
+            Surface(color = AppColors.overlay, shape = Corner.small, modifier = Modifier.align(Alignment.BottomStart).padding(Space.s)) {
+                Icon(AppIcons.Music, null, Modifier.padding(Space.xs).size(14.dp), tint = AppColors.onOverlay)
             }
         }
         if (e.files.size > 1) {
-            Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(6.dp), modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
-                Text("${e.files.size} files", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+            Surface(color = AppColors.overlay, shape = Corner.small, modifier = Modifier.align(Alignment.BottomEnd).padding(Space.s)) {
+                Text("${e.files.size} files", color = AppColors.onOverlay, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs))
             }
         }
     }
@@ -220,23 +222,23 @@ private fun GridItem(
     onClick: () -> Unit, onToggle: () -> Unit, actions: LibraryActions, onDelete: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.large,
         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onToggle, onDoubleClick = onClick),
     ) {
-        Column(Modifier.padding(8.dp)) {
+        Column(Modifier.padding(Space.s)) {
             Box {
                 Thumb(e, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 if (selectionMode || isSelected) Checkbox(isSelected, { onToggle() }, Modifier.align(Alignment.TopStart))
-                if (isMissing) MissingBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
+                if (isMissing) MissingBadge(Modifier.align(Alignment.TopEnd).padding(Space.s))
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(40.dp))
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlatformBadge(e.platform)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(Space.s))
                 Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,21 +255,21 @@ private fun ListItem(
     onClick: () -> Unit, onToggle: () -> Unit, actions: LibraryActions, onDelete: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = Corner.medium,
         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onToggle),
     ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(Space.s), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(isSelected, { onToggle() })
             Thumb(e, Modifier.width(96.dp).aspectRatio(16f / 9f))
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(Space.m))
             Column(Modifier.weight(1f)) {
                 Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(e.files.firstOrNull()?.let { Path.of(it).fileName.toString() } ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (isMissing) MissingBadge(Modifier.padding(horizontal = 8.dp))
+            if (isMissing) MissingBadge(Modifier.padding(horizontal = Space.s))
             PlatformBadge(e.platform)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.m))
             Text(e.formatLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(150.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(Format.bytes(e.sizeBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
             Text(Format.shortDate(e.completedAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
@@ -278,8 +280,8 @@ private fun ListItem(
 
 @Composable
 private fun MissingBadge(modifier: Modifier) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(6.dp), modifier = modifier) {
-        Text("Missing", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = Corner.small, modifier = modifier) {
+        Text("Missing", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs))
     }
 }
 

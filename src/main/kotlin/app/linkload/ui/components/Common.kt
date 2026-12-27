@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -55,14 +54,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.linkload.core.model.Platform
+import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.LocalIsDark
 import app.linkload.ui.theme.PlatformColors
+import app.linkload.ui.theme.Space
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Small brand-colored source indicator: colored dot + platform name. */
 @Composable
@@ -70,12 +72,12 @@ fun PlatformBadge(platform: Platform, modifier: Modifier = Modifier, label: Stri
     val color = PlatformColors.of(platform, LocalIsDark.current)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
+        shape = Corner.pill,
         color = color.copy(alpha = 0.12f),
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = Space.m, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.size(6.dp))
+            Spacer(Modifier.size(Space.s))
             Text(
                 label ?: platform.displayName,
                 style = MaterialTheme.typography.labelMedium,
@@ -129,25 +131,25 @@ fun shimmerBrush(): Brush {
 }
 
 @Composable
-fun SkeletonBox(modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp)) {
+fun SkeletonBox(modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = Corner.small) {
     Box(modifier.clip(shape).background(shimmerBrush()))
 }
 
 /** Illustrated empty state with one-line hint. */
 @Composable
 fun EmptyState(icon: ImageVector, title: String, hint: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    Column(modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(modifier.fillMaxSize().padding(Space.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(contentAlignment = Alignment.Center) {
             Box(Modifier.size(120.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)))
             Box(Modifier.size(84.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer))
             Icon(icon, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Space.s))
         Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp))
         if (action != null) {
-            Spacer(Modifier.height(20.dp)); action()
+            Spacer(Modifier.height(Space.xl)); action()
         }
     }
 }
@@ -165,8 +167,8 @@ fun TipIconButton(
 ) {
     TooltipArea(
         tooltip = {
-            Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 2.dp) {
-                Text(tip, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.inverseOnSurface)
+            Surface(shape = Corner.small, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 2.dp) {
+                Text(tip, Modifier.padding(horizontal = Space.s, vertical = Space.xs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.inverseOnSurface)
             }
         },
         delayMillis = 500,
@@ -188,7 +190,7 @@ fun <T> ChoiceChips(
     modifier: Modifier = Modifier,
     enabled: (T) -> Boolean = { true },
 ) {
-    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
         options.forEach { o ->
             FilterChip(
                 selected = o == selected,
@@ -196,7 +198,7 @@ fun <T> ChoiceChips(
                 enabled = enabled(o),
                 label = { Text(label(o)) },
                 leadingIcon = if (o == selected) ({ Icon(AppIcons.Check, null, Modifier.size(18.dp)) }) else null,
-                shape = RoundedCornerShape(10.dp),
+                shape = Corner.small,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -217,14 +219,14 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 fun Modal(onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(AppColors.scrim)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = modifier.padding(24.dp)
+            modifier = modifier.padding(Space.xl)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-            shape = RoundedCornerShape(24.dp),
+            shape = Corner.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 12.dp,
         ) { content() }
@@ -242,9 +244,9 @@ fun <T> DropdownSelector(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        androidx.compose.material3.OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp)) {
+        androidx.compose.material3.OutlinedButton(onClick = { open = true }, shape = Corner.medium) {
             Text(label(value))
-            Spacer(Modifier.size(6.dp))
+            Spacer(Modifier.size(Space.s))
             Icon(AppIcons.ExpandMore, null, Modifier.size(18.dp))
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

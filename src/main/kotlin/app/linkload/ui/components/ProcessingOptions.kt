@@ -22,23 +22,24 @@ import androidx.compose.ui.unit.dp
 import app.linkload.core.model.Processing
 import app.linkload.core.model.ShrinkLevel
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Space
 
 private val TARGET_SIZES = listOf(10, 25, 50, 100)
 
 /** File size + Incognito choices, shared by Home, the Library dialog and Settings. */
 @Composable
 fun ProcessingOptions(value: Processing, onChange: (Processing) -> Unit, modifier: Modifier = Modifier, canShrink: Boolean = true) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.m)) {
         if (canShrink) {
             Column {
                 SectionLabel("File size")
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.s))
                 ChoiceChips(ShrinkLevel.entries.toList(), value.shrink, { it.label }, { onChange(value.copy(shrink = it)) })
                 if (value.shrink == ShrinkLevel.FIT) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Space.s))
                     ChoiceChips((TARGET_SIZES + value.targetMb).distinct().sorted(), value.targetMb, { "Under $it MB" }, { onChange(value.copy(targetMb = it)) })
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Text(shrinkHint(value.shrink), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (value.shrink != ShrinkLevel.OFF) {
@@ -64,14 +65,14 @@ private fun shrinkHint(level: ShrinkLevel) = when (level) {
 
 @Composable
 private fun OptionSwitch(icon: ImageVector, label: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(20.dp), tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Switch(checked, onChange)
     }
 }

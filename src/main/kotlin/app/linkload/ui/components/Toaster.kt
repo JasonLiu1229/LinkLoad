@@ -11,9 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,9 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
-import kotlinx.coroutines.delay
+import app.linkload.ui.theme.Corner
+import app.linkload.ui.theme.Space
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.delay
 
 enum class ToastKind { SUCCESS, ERROR, INFO }
 
@@ -49,7 +51,9 @@ class Toaster {
     val toasts = mutableStateListOf<Toast>()
 
     fun show(message: String, kind: ToastKind = ToastKind.INFO, actions: List<ToastAction> = emptyList(), durationMs: Long = 6000) {
-        toasts.add(Toast(ids.incrementAndGet(), message, kind, actions, durationMs))
+        // a message with a button has to stay long enough to read it and reach the button
+        val shown = if (actions.isEmpty()) durationMs else maxOf(durationMs, 6000)
+        toasts.add(Toast(ids.incrementAndGet(), message, kind, actions, shown))
         while (toasts.size > 3) toasts.removeAt(0)
     }
 
@@ -60,7 +64,7 @@ class Toaster {
 
 @Composable
 fun ToastHost(toaster: Toaster, modifier: Modifier = Modifier) {
-    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
         for (t in toaster.toasts.toList()) {
             androidx.compose.runtime.key(t.id) {
                 LaunchedEffect(t.id) {
@@ -83,22 +87,22 @@ fun ToastHost(toaster: Toaster, modifier: Modifier = Modifier) {
 @Composable
 private fun ToastView(t: Toast, onDismiss: () -> Unit) {
     val (icon, tint) = when (t.kind) {
-        ToastKind.SUCCESS -> AppIcons.CheckCircle to Color(0xFF4CC38A)
-        ToastKind.ERROR -> AppIcons.Error to (if (MaterialTheme.colorScheme.inverseSurface.luminanceIsDark()) Color(0xFFFF8A80) else Color(0xFFBA1A1A))
+        ToastKind.SUCCESS -> AppIcons.CheckCircle to AppColors.statusOnInverse.success
+        ToastKind.ERROR -> AppIcons.Error to AppColors.statusOnInverse.error
         ToastKind.INFO -> AppIcons.Info to MaterialTheme.colorScheme.inversePrimary
     }
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = Corner.medium,
         color = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
         shadowElevation = 6.dp,
         modifier = Modifier.widthIn(min = 320.dp, max = 640.dp),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(t.message, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.m))
+            Text(t.message, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(vertical = Space.s))
+            Spacer(Modifier.width(Space.s))
             t.actions.forEach { a ->
                 TextButton(onClick = { a.onClick(); onDismiss() }) {
                     Text(a.label, color = MaterialTheme.colorScheme.inversePrimary)
@@ -108,5 +112,3 @@ private fun ToastView(t: Toast, onDismiss: () -> Unit) {
         }
     }
 }
-
-private fun Color.luminanceIsDark(): Boolean = (0.299 * red + 0.587 * green + 0.114 * blue) < 0.5

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,8 +43,11 @@ import app.linkload.ui.components.EmptyState
 import app.linkload.ui.components.NetImage
 import app.linkload.ui.components.PlatformBadge
 import app.linkload.ui.components.TipIconButton
+import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.Mono
+import app.linkload.ui.theme.Space
 
 @Composable
 fun DownloadsScreen(
@@ -64,17 +66,17 @@ fun DownloadsScreen(
     onGoHome: () -> Unit,
     onOpenSignInSettings: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.xl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Downloads", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             val active = jobs.count { it.isActive }
             if (active > 0) {
                 Text("$active active", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(Space.l))
             }
             if (jobs.any { !it.isActive }) TextButton(onClick = onClearFinished) { Text("Clear finished") }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
         if (jobs.isEmpty()) {
             EmptyState(
                 AppIcons.Download,
@@ -83,7 +85,7 @@ fun DownloadsScreen(
                 action = { Button(onClick = onGoHome) { Text("Go to Home") } },
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.m), modifier = Modifier.fillMaxSize()) {
                 items(jobs, key = { it.id }) { job ->
                     JobRow(job, onCancel, onStop, onRetry, onRemove, onOpen, onReveal, onDetails, onRepairEngine, onUpdateEngine, onPickFolder, onOpenSignInSettings)
                 }
@@ -108,20 +110,20 @@ private fun JobRow(
     onOpenSignInSettings: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth().animateContentSize(),
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(128.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
+        Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(128.dp).aspectRatio(16f / 9f).clip(Corner.small)) {
                 NetImage(job.request.thumbnail, Modifier.fillMaxSize())
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(Space.l))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PlatformBadge(job.request.platform)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.s))
                     Text(
                         DownloadManager.formatLabel(job.request),
                         style = MaterialTheme.typography.labelMedium,
@@ -129,13 +131,13 @@ private fun JobRow(
                         maxLines = 1,
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Text(job.request.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.s))
                 when (job.state) {
                     JobState.QUEUED, JobState.RUNNING -> RunningInfo(job)
                     JobState.COMPLETED -> {
-                        StatusLine(AppIcons.CheckCircle, Color(0xFF2E9E6A),
+                        StatusLine(AppIcons.CheckCircle, AppColors.status.success,
                             if (job.outputFiles.size == 1) "Saved · ${job.outputFiles.first().fileName}" else "Saved ${job.outputFiles.size} files")
                         job.note?.let { StatusLine(AppIcons.Compress, MaterialTheme.colorScheme.onSurfaceVariant, it) }
                         job.warning?.let { StatusLine(AppIcons.Warning, MaterialTheme.colorScheme.error, it) }
@@ -144,18 +146,18 @@ private fun JobRow(
                     JobState.CANCELLED -> StatusLine(AppIcons.Close, MaterialTheme.colorScheme.onSurfaceVariant, "Cancelled")
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (job.state) {
                     JobState.QUEUED -> TipIconButton(AppIcons.Close, "Cancel", { onCancel(job.id) })
                     JobState.RUNNING ->
                         if (job.isLive) {
-                            Button(onClick = { onStop(job.id) }, shape = RoundedCornerShape(12.dp)) {
-                                Icon(AppIcons.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Stop & save")
+                            Button(onClick = { onStop(job.id) }, shape = Corner.medium) {
+                                Icon(AppIcons.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(Space.s)); Text("Stop & save")
                             }
                         } else TipIconButton(AppIcons.Close, "Cancel", { onCancel(job.id) })
                     JobState.COMPLETED -> {
-                        OutlinedButton(onClick = { onOpen(job) }, shape = RoundedCornerShape(12.dp)) { Text("Open") }
+                        OutlinedButton(onClick = { onOpen(job) }, shape = Corner.medium) { Text("Open") }
                         TipIconButton(AppIcons.Folder, "Show in folder", { onReveal(job) })
                         TipIconButton(AppIcons.Delete, "Remove from list", { onRemove(job.id) })
                     }
@@ -168,11 +170,11 @@ private fun JobRow(
                             else -> Unit
                         }
                         TextButton(onClick = { onDetails(job) }) { Text("Details") }
-                        OutlinedButton(onClick = { onRetry(job.id) }, shape = RoundedCornerShape(12.dp)) { Text("Retry") }
+                        OutlinedButton(onClick = { onRetry(job.id) }, shape = Corner.medium) { Text("Retry") }
                         TipIconButton(AppIcons.Delete, "Remove from list", { onRemove(job.id) })
                     }
                     JobState.CANCELLED -> {
-                        OutlinedButton(onClick = { onRetry(job.id) }, shape = RoundedCornerShape(12.dp)) { Text("Retry") }
+                        OutlinedButton(onClick = { onRetry(job.id) }, shape = Corner.medium) { Text("Retry") }
                         TipIconButton(AppIcons.Delete, "Remove from list", { onRemove(job.id) })
                     }
                 }
@@ -187,15 +189,15 @@ private fun RunningInfo(job: DownloadJob) {
     Column(Modifier.widthIn(max = 640.dp)) {
         if (target == null || job.state == JobState.QUEUED) {
             if (job.state == JobState.QUEUED) {
-                LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+                LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(Corner.pill))
             } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+                LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(Corner.pill))
             }
         } else {
             val animated by animateFloatAsState(target, tween(250), label = "progress")
-            LinearProgressIndicator(progress = { animated }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+            LinearProgressIndicator(progress = { animated }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(Corner.pill))
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically) {
             val stageText = buildString {
                 append(job.stage.label)
@@ -218,7 +220,7 @@ private fun RunningInfo(job: DownloadJob) {
 private fun StatusLine(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(Space.s))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

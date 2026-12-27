@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -92,9 +91,13 @@ import app.linkload.ui.components.SectionLabel
 import app.linkload.ui.components.SkeletonBox
 import app.linkload.ui.components.TimelineFrames
 import app.linkload.ui.components.TipIconButton
+import app.linkload.ui.theme.AppColors
 import app.linkload.ui.theme.AppIcons
+import app.linkload.ui.theme.Corner
 import app.linkload.ui.theme.LocalIsDark
 import app.linkload.ui.theme.PlatformColors
+import app.linkload.ui.theme.PageWidth
+import app.linkload.ui.theme.Space
 
 private val QUALITY_STEPS = listOf(2160, 1440, 1080, 720, 480, 360)
 
@@ -121,15 +124,15 @@ fun HomeScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 32.dp, vertical = 28.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Space.xxl, vertical = Space.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = 880.dp).fillMaxWidth().animateContentSize()) {
+            Column(Modifier.widthIn(max = PageWidth).fillMaxWidth().animateContentSize()) {
                 val idle = s.preview is Preview.None
                 AnimatedVisibility(idle, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Column(Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth().padding(top = Space.xxxl, bottom = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Paste a link to get started", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Space.s))
                         Text(
                             "Videos, Shorts, Reels, playlists, posts, VODs and clips from YouTube, X, Twitch, Instagram and TikTok.",
                             style = MaterialTheme.typography.bodyLarge,
@@ -143,14 +146,14 @@ fun HomeScreen(
                 AnimatedVisibility(s.clipboardSuggestion != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     val link = s.clipboardSuggestion
                     if (link != null) {
-                        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.Center) {
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = Space.m), horizontalArrangement = Arrangement.Center) {
+                            Surface(shape = Corner.pill, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Row(Modifier.padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(8.dp).clip(CircleShape).background(PlatformColors.of(link.platform, LocalIsDark.current)))
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(Space.s))
                                     Text("${link.platform.displayName} ${link.kind.label.lowercase()} link in your clipboard", style = MaterialTheme.typography.labelLarge)
                                     TextButton(onClick = vm::useSuggestion) { Text("Use it") }
-                                    TipIconButton(AppIcons.Close, "Dismiss", vm::dismissSuggestion, modifier = Modifier.size(32.dp))
+                                    TipIconButton(AppIcons.Close, "Dismiss", vm::dismissSuggestion)
                                 }
                             }
                         }
@@ -172,17 +175,17 @@ fun HomeScreen(
                         it.message,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 24.dp, top = 8.dp),
+                        modifier = Modifier.padding(start = Space.xl, top = Space.s),
                     )
                 }
 
                 val igLink = s.link?.takeIf { it.platform == Platform.INSTAGRAM }
                 if (igLink != null && !isSignedIn(igLink.platform)) {
-                    Spacer(Modifier.height(12.dp))
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.height(Space.m))
+                    Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                             Icon(AppIcons.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(Space.m))
                             Text(
                                 "Instagram usually needs you signed in. Connect your account once in Accounts.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -194,7 +197,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Space.xl))
 
                 AnimatedContent(
                     targetState = s.preview,
@@ -214,14 +217,14 @@ fun HomeScreen(
 
                 val p = s.preview
                 if (p is Preview.Media || p is Preview.Post || p is Preview.Gallery) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Space.l))
                     OptionsPanel(s, vm, onOpenUrl, onCopyText, timelineFramesFor)
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(Space.xl))
                     ActionRow(s, destinationLabel, onDownload, onOpenCardEditor)
                 }
 
                 if (recent.isNotEmpty()) {
-                    Spacer(Modifier.height(40.dp))
+                    Spacer(Modifier.height(Space.xxxl))
                     RecentStrip(recent, onOpenRecent, onShowAllRecent)
                 }
             }
@@ -253,20 +256,20 @@ private fun PasteField(
         onValueChange = onChange,
         placeholder = { Text("Paste a YouTube, X, Twitch, Instagram or TikTok link") },
         singleLine = true,
-        shape = RoundedCornerShape(28.dp),
+        shape = Corner.extraLarge,
         textStyle = MaterialTheme.typography.bodyLarge,
         leadingIcon = {
             AnimatedContent(link?.platform, label = "badge") { platform ->
-                if (platform != null) PlatformBadge(platform, Modifier.padding(start = 12.dp))
-                else Icon(AppIcons.Link, null, Modifier.padding(start = 4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (platform != null) PlatformBadge(platform, Modifier.padding(start = Space.m))
+                else Icon(AppIcons.Link, null, Modifier.padding(start = Space.xs), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         trailingIcon = {
-            Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(end = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 if (value.isNotEmpty()) TipIconButton(AppIcons.Close, "Clear (Esc)", onClear)
-                FilledTonalButton(onClick = onPaste, shape = RoundedCornerShape(20.dp)) {
+                FilledTonalButton(onClick = onPaste, shape = Corner.pill) {
                     Icon(AppIcons.Paste, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.s))
                     Text("Paste")
                 }
             }
@@ -276,7 +279,7 @@ private fun PasteField(
         colors = OutlinedTextFieldDefaults.colors(
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
         ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
             .focusRequester(focus)
@@ -297,25 +300,25 @@ private fun PasteField(
 @Composable
 private fun PreviewSurface(content: @Composable () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = Corner.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth(),
-    ) { Box(Modifier.padding(16.dp)) { content() } }
+    ) { Box(Modifier.padding(Space.l)) { content() } }
 }
 
 @Composable
 private fun SkeletonPreview() = PreviewSurface {
     Row {
-        SkeletonBox(Modifier.width(256.dp).aspectRatio(16f / 9f), RoundedCornerShape(12.dp))
-        Spacer(Modifier.width(20.dp))
-        Column(Modifier.weight(1f).padding(top = 4.dp)) {
-            SkeletonBox(Modifier.width(80.dp).height(22.dp), RoundedCornerShape(50))
-            Spacer(Modifier.height(14.dp))
+        SkeletonBox(Modifier.width(256.dp).aspectRatio(16f / 9f), Corner.medium)
+        Spacer(Modifier.width(Space.xl))
+        Column(Modifier.weight(1f).padding(top = Space.xs)) {
+            SkeletonBox(Modifier.width(80.dp).height(22.dp), Corner.pill)
+            Spacer(Modifier.height(Space.m))
             SkeletonBox(Modifier.fillMaxWidth(0.9f).height(20.dp))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             SkeletonBox(Modifier.fillMaxWidth(0.6f).height(20.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
             SkeletonBox(Modifier.fillMaxWidth(0.4f).height(14.dp))
         }
     }
@@ -325,7 +328,7 @@ private fun SkeletonPreview() = PreviewSurface {
 private fun PreviewError(p: Preview.Failed, onRetry: () -> Unit, onOpenSignInSettings: () -> Unit) = PreviewSurface {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(AppIcons.Error, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
             Text(p.error.message, style = MaterialTheme.typography.titleSmall)
             p.error.details?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let {
@@ -334,7 +337,7 @@ private fun PreviewError(p: Preview.Failed, onRetry: () -> Unit, onOpenSignInSet
         }
         if (p.error.kind == app.linkload.core.model.ErrorKind.NEEDS_ACCOUNT || p.error.kind == app.linkload.core.model.ErrorKind.COOKIES) {
             TextButton(onClick = onOpenSignInSettings) { Text("Sign-in settings") }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(Space.xs))
         }
         OutlinedButton(onClick = onRetry) { Text("Retry") }
     }
@@ -343,7 +346,7 @@ private fun PreviewError(p: Preview.Failed, onRetry: () -> Unit, onOpenSignInSet
 @Composable
 private fun MediaPreview(kind: LinkKind, info: MediaInfo, platform: Platform) = PreviewSurface {
     Row {
-        Box(Modifier.width(256.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
+        Box(Modifier.width(256.dp).aspectRatio(16f / 9f).clip(Corner.medium)) {
             NetImage(info.thumbnail, Modifier.fillMaxSize())
             val badge = when {
                 info.isLive -> "LIVE"
@@ -353,25 +356,25 @@ private fun MediaPreview(kind: LinkKind, info: MediaInfo, platform: Platform) = 
             }
             if (badge != null) {
                 Surface(
-                    color = if (info.isLive) Color(0xFFE53935) else Color.Black.copy(alpha = 0.75f),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    color = if (info.isLive) AppColors.live else AppColors.overlay,
+                    shape = Corner.small,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(Space.s),
                 ) {
-                    Text(badge, color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text(badge, color = AppColors.onOverlay, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs))
                 }
             }
         }
-        Spacer(Modifier.width(20.dp))
+        Spacer(Modifier.width(Space.xl))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlatformBadge(platform)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.s))
                 Text(kind.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Space.s))
             Text(info.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             info.uploader?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val stats = listOfNotNull(
@@ -379,7 +382,7 @@ private fun MediaPreview(kind: LinkKind, info: MediaInfo, platform: Platform) = 
                 info.likeCount?.let { "${Format.compactCount(it)} likes" },
             )
             if (stats.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Space.xs))
                 Text(stats.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -391,13 +394,13 @@ private fun PostPreview(post: XPost) = PreviewSurface {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             NetImage(post.avatarUrl, Modifier.size(44.dp).clip(CircleShape))
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.m))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (post.verified) {
-                        Spacer(Modifier.width(4.dp))
-                        Icon(AppIcons.CheckCircle, "Verified", Modifier.size(16.dp), tint = Color(0xFF1D9BF0))
+                        Spacer(Modifier.width(Space.xs))
+                        Icon(AppIcons.CheckCircle, "Verified", Modifier.size(16.dp), tint = AppColors.status.verified)
                     }
                 }
                 Text("@${post.authorHandle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -411,14 +414,14 @@ private fun PostPreview(post: XPost) = PreviewSurface {
             })
         }
         if (post.text.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Space.s))
             Text(post.text, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
         val thumbs = post.media.mapNotNull { it.thumbnailUrl ?: it.url.takeIf { _ -> it.type == app.linkload.core.model.XMediaType.PHOTO } }
         if (thumbs.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                thumbs.take(4).forEach { NetImage(it, Modifier.height(110.dp).aspectRatio(1.4f).clip(RoundedCornerShape(10.dp))) }
+            Spacer(Modifier.height(Space.m))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                thumbs.take(4).forEach { NetImage(it, Modifier.height(110.dp).aspectRatio(1.4f).clip(Corner.small)) }
             }
         }
         val stats = listOfNotNull(
@@ -428,7 +431,7 @@ private fun PostPreview(post: XPost) = PreviewSurface {
             post.createdAtEpoch?.let { Format.postDate(it) },
         )
         if (stats.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Space.s))
             Text(stats.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -444,7 +447,7 @@ private fun OptionsPanel(
     onCopyText: (String) -> Unit,
     timelineFramesFor: (MediaInfo, kotlinx.coroutines.CoroutineScope) -> TimelineFrames?,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.l)) {
         when (val p = s.preview) {
             is Preview.Media -> MediaOptionsPanel(s, p, vm, onOpenUrl, timelineFramesFor)
             is Preview.Post -> PostOptionsPanel(s, p.post, vm, onCopyText)
@@ -490,7 +493,7 @@ private fun MediaOptionsPanel(
     if (kind is LinkKind.VideoInPlaylist) {
         Column {
             SectionLabel("This link is part of a playlist")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             ChoiceChips(listOf(false, true), o.playlist, { if (it) "Whole playlist" else "Just this video" }, vm::setWholePlaylist)
         }
     }
@@ -499,7 +502,7 @@ private fun MediaOptionsPanel(
     // format
     Column {
         SectionLabel("Format")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         val formats = if (info.hasVideo) listOf(OutputFormat.MP4, OutputFormat.MOV, OutputFormat.AUDIO) else listOf(OutputFormat.AUDIO)
         ChoiceChips(formats, o.format, { it.label }, vm::setFormat)
     }
@@ -509,7 +512,7 @@ private fun MediaOptionsPanel(
     } else {
         Column {
             SectionLabel("Quality")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             val available = if (info.playlist != null) QUALITY_STEPS
             else QUALITY_STEPS.filter { q -> info.availableHeights.any { it >= q } }.ifEmpty { info.availableHeights.take(1) }
             ChoiceChips(listOf<Int?>(null) + available, o.maxHeight, { h -> h?.let(::qualityLabel) ?: "Best" }, vm::setHeight)
@@ -543,7 +546,7 @@ private fun MediaOptionsPanel(
             Icon(if (s.showMore) AppIcons.ExpandLess else AppIcons.ExpandMore, null, Modifier.size(18.dp))
         }
         AnimatedVisibility(s.showMore, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(Modifier.padding(start = 8.dp)) {
+            Column(Modifier.padding(start = Space.s)) {
                 ToggleRow("Embed thumbnail as cover art", o.embedThumbnail, enabled = !o.processing.incognito && (o.format == OutputFormat.MP4 || (o.format == OutputFormat.AUDIO && o.audioFormat != AudioFormat.WAV))) { v ->
                     vm.updateOptions { it.copy(embedThumbnail = v) }
                 }
@@ -583,13 +586,13 @@ private fun previewUrl(link: app.linkload.core.model.DetectedLink, sec: Double):
 private fun AudioChoices(audio: AudioFormat, bitrate: Int, vm: HomeViewModel) {
     Column {
         SectionLabel("Audio format")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         ChoiceChips(AudioFormat.entries.toList(), audio, { it.label }, vm::setAudioFormat)
     }
     if (audio == AudioFormat.MP3) {
         Column {
             SectionLabel("MP3 quality")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             ChoiceChips(listOf(128, 192, 320), bitrate, { "$it kbps" }, vm::setBitrate)
         }
     }
@@ -601,7 +604,7 @@ private fun PlaylistPicker(s: HomeState, pl: app.linkload.core.model.PlaylistInf
     val all = selected == null
     Column {
         SectionLabel("Playlist")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         ChoiceChips(
             listOf(true, false), all,
             { if (it) "All ${pl.entries.size} videos" else "Choose videos" },
@@ -609,12 +612,12 @@ private fun PlaylistPicker(s: HomeState, pl: app.linkload.core.model.PlaylistInf
         )
         AnimatedVisibility(!all) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = Corner.medium,
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Space.s),
             ) {
                 Column {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = Space.m, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                         Text("${selected?.size ?: pl.entries.size} of ${pl.entries.size} selected", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         TextButton(onClick = { vm.selectAllPlaylist(true) }) { Text("Select all") }
                     }
@@ -623,14 +626,14 @@ private fun PlaylistPicker(s: HomeState, pl: app.linkload.core.model.PlaylistInf
                         items(pl.entries, key = { it.index }) { e ->
                             val checked = selected == null || e.index in selected
                             Row(
-                                Modifier.fillMaxWidth().clickable { vm.togglePlaylistItem(e.index) }.padding(horizontal = 8.dp, vertical = 2.dp),
+                                Modifier.fillMaxWidth().clickable { vm.togglePlaylistItem(e.index) }.padding(horizontal = Space.s, vertical = Space.xs),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(checked, onCheckedChange = { vm.togglePlaylistItem(e.index) })
                                 Text("${e.index}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(32.dp))
                                 Text(e.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 e.durationSeconds?.let { Text(Format.duration(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(Space.s))
                             }
                         }
                     }
@@ -649,23 +652,23 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
     }
     Column {
         SectionLabel("What do you want to save?")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         ChoiceChips(modes, s.xMode, { if (it == XMode.VIDEO && post.videos.isEmpty()) "GIF" else it.label }, vm::setXMode)
     }
     when (s.xMode) {
         XMode.VIDEO -> Column {
             SectionLabel("Format")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             val formats = buildList {
                 add(OutputFormat.MP4); add(OutputFormat.MOV); add(OutputFormat.AUDIO)
                 if (post.gifs.isNotEmpty() || post.kind == XPostKind.GIF) add(OutputFormat.GIF)
             }
             ChoiceChips(formats, s.options.format, { it.label }, vm::setFormat)
             if (s.options.format == OutputFormat.AUDIO) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 AudioChoices(s.options.audioFormat, s.options.mp3Bitrate, vm)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = s.options.format != OutputFormat.AUDIO && s.options.format != OutputFormat.GIF)
         }
         XMode.IMAGES -> Column {
@@ -675,13 +678,13 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
                     Text(if (s.selectedPhotos.size == post.photos.size) "Select none" else "Select all")
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(Space.s))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                 items(post.photos.indices.toList()) { i ->
                     val checked = i in s.selectedPhotos
                     Box(
-                        Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
-                            .border(if (checked) 3.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        Modifier.size(150.dp).clip(Corner.medium)
+                            .border(if (checked) 3.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, Corner.medium)
                             .clickable { vm.togglePhoto(i) },
                     ) {
                         NetImage(post.photos[i].url, Modifier.fillMaxSize())
@@ -689,7 +692,7 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = false)
         }
         XMode.CARD -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -709,7 +712,7 @@ private fun PostOptionsPanel(s: HomeState, post: XPost, vm: HomeViewModel, onCop
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
@@ -720,10 +723,10 @@ private fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, 
 
 @Composable
 fun InfoBanner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(shape = Corner.medium, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.m))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
         }
     }
@@ -739,7 +742,7 @@ private fun ActionRow(s: HomeState, destinationLabel: String, onDownload: (Boole
         Button(
             onClick = { submit(s, onDownload, onOpenCardEditor) },
             enabled = s.canDownload,
-            shape = RoundedCornerShape(12.dp),
+            shape = Corner.medium,
             modifier = Modifier.height(48.dp),
         ) {
             if (s.starting) {
@@ -754,7 +757,7 @@ private fun ActionRow(s: HomeState, destinationLabel: String, onDownload: (Boole
                     null, Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(Space.m))
             Text(
                 when {
                     isCard -> "Create post card"
@@ -767,13 +770,13 @@ private fun ActionRow(s: HomeState, destinationLabel: String, onDownload: (Boole
             )
         }
         if (!isCard) {
-            Spacer(Modifier.width(10.dp))
-            OutlinedButton(onClick = { onDownload(true) }, enabled = s.canDownload, shape = RoundedCornerShape(12.dp), modifier = Modifier.height(48.dp)) {
+            Spacer(Modifier.width(Space.m))
+            OutlinedButton(onClick = { onDownload(true) }, enabled = s.canDownload, shape = Corner.medium, modifier = Modifier.height(48.dp)) {
                 Icon(AppIcons.FolderOpen, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.s))
                 Text("Save to…")
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(Space.l))
             Text(
                 "Saves to $destinationLabel",
                 style = MaterialTheme.typography.bodySmall,
@@ -793,18 +796,18 @@ private fun RecentStrip(recent: List<HistoryEntry>, onOpen: (HistoryEntry) -> Un
             Text("Recent", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = onShowAll) { Text("Show all") }
         }
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Spacer(Modifier.height(Space.s))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             recent.take(5).forEach { e ->
                 Surface(
                     onClick = { onOpen(e) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corner.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.width(160.dp),
                 ) {
                     Column {
                         NetImage(e.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        Column(Modifier.padding(8.dp)) {
+                        Column(Modifier.padding(Space.s)) {
                             Text(e.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(e.formatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
@@ -824,7 +827,7 @@ private fun GalleryPreview(p: Preview.Gallery) = PreviewSurface {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlatformBadge(p.link.platform)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.s))
                 val parts = listOfNotNull(
                     info.photos.size.takeIf { it > 0 }?.let { "$it photo${if (it == 1) "" else "s"}" },
                     info.videos.size.takeIf { it > 0 }?.let { "$it video${if (it == 1) "" else "s"}" },
@@ -833,11 +836,11 @@ private fun GalleryPreview(p: Preview.Gallery) = PreviewSurface {
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             info.author?.let {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(Space.s))
                 Text("@$it", style = MaterialTheme.typography.titleMedium)
             }
             info.caption?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Space.s))
                 Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -853,21 +856,21 @@ private fun GalleryOptionsPanel(s: HomeState, p: Preview.Gallery, vm: HomeViewMo
             SectionLabel("${s.selectedItems.size} of ${items.size} selected · original quality", Modifier.weight(1f))
             TextButton(onClick = { vm.selectAllItems(!all) }) { Text(if (all) "Select none" else "Select all") }
         }
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(Space.s))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             items.forEach { item ->
                 val checked = item.index in s.selectedItems
                 Box(
-                    Modifier.size(140.dp).clip(RoundedCornerShape(12.dp))
-                        .border(if (checked) 3.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    Modifier.size(140.dp).clip(Corner.medium)
+                        .border(if (checked) 3.dp else 1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, Corner.medium)
                         .clickable { vm.toggleItem(item.index) },
                 ) {
                     when (item.type) {
                         app.linkload.core.gallery.GalleryItemType.PHOTO -> NetImage(item.url, Modifier.fillMaxSize())
                         app.linkload.core.gallery.GalleryItemType.VIDEO -> {
                             NetImage(item.thumbnail, Modifier.fillMaxSize())
-                            Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
-                                Icon(AppIcons.Play, "Video", tint = Color.White, modifier = Modifier.size(24.dp))
+                            Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape).background(AppColors.overlay), contentAlignment = Alignment.Center) {
+                                Icon(AppIcons.Play, "Video", tint = AppColors.onOverlay, modifier = Modifier.size(24.dp))
                             }
                         }
                         app.linkload.core.gallery.GalleryItemType.AUDIO -> Box(
@@ -881,13 +884,13 @@ private fun GalleryOptionsPanel(s: HomeState, p: Preview.Gallery, vm: HomeViewMo
                         }
                     }
                     Checkbox(checked, { vm.toggleItem(item.index) }, Modifier.align(Alignment.TopEnd))
-                    Surface(color = Color.Black.copy(alpha = 0.6f), shape = RoundedCornerShape(6.dp), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)) {
-                        Text("${item.index}", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                    Surface(color = AppColors.overlay, shape = Corner.small, modifier = Modifier.align(Alignment.BottomStart).padding(Space.s)) {
+                        Text("${item.index}", color = AppColors.onOverlay, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs))
                     }
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
         ProcessingOptions(s.options.processing, vm::setProcessing, canShrink = p.info.videos.any { it.index in s.selectedItems })
     }
 }

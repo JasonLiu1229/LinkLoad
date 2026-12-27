@@ -3,7 +3,6 @@ package app.linkload.ui.theme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -18,7 +17,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.linkload.core.model.Platform
 import app.linkload.core.storage.ThemeMode
@@ -57,7 +55,7 @@ private fun typography(): Typography {
         bodySmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
         labelLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
         labelMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-        labelSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
+        labelSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
     )
 }
 
@@ -153,11 +151,11 @@ object PlatformColors {
 val LocalIsDark = staticCompositionLocalOf { false }
 
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),   // buttons
-    medium = RoundedCornerShape(16.dp),  // cards
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp), // paste field
+    extraSmall = Corner.small,
+    small = Corner.medium,
+    medium = Corner.large,
+    large = Corner.large,
+    extraLarge = Corner.extraLarge,
 )
 
 @Composable

@@ -451,6 +451,12 @@ Name: the app ships as **LinkLoad** (repo name) instead of the working name "Gra
 - `DownloadRequest.LocalFiles` runs the same steps on library files and saves a copy.
 - **Fixed**: cancelling could show up as "failed" (about 4% of the time) because a closed pipe's IOException replaced the cancellation in `ProcessRunner.stream`.
 
+### 2026-12-27 — Design pass, step 1: consistency and accessibility
+- Spec (Apple HIG as the base; spacing from Fluent, Atlassian and Carbon) lives in `ui/theme/Tokens.kt`: `Space` 4/8/12/16/24/32/48, `Corner` 8/12/16/28 + pill, `PageWidth` 880, `AppColors`. `DesignTokensTest` fails on one-off values.
+- Smallest text is 12. Text and status icons aim for 4.5:1 contrast, control outlines for 3:1. Toasts with a button stay at least 6 s.
+- Settings and Accounts are centered at the same width as Home; Library and Downloads use the full window.
+- Next: step 2, Home layout (Download always visible, two columns on wide windows), mockup first. Step 3, review of every page.
+
 **To do next**
 1. `./gradlew run` on Windows/macOS/Linux and fix compile errors from Compose/FileKit API drift, if any.
 2. Work through the manual checklist in §9, especially clipping on a long YouTube video and a Twitch VOD.
